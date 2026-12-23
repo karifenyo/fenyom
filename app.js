@@ -133,39 +133,39 @@ async function drawShareImage(snapshot){
  g.restore();
  // Gold wordmark only: no old illustrated badge and no footer strip.
  if(shareLogo.complete&&shareLogo.naturalWidth){g.save();g.shadowColor="#e9c66c";g.shadowBlur=14;g.drawImage(shareLogo,32,28,210,68);g.restore()}
- // Karácsonyfa alakú, áttetsző értékelőpanel a fotó jobb szélén.
- // A szélesedő ágak mögött marad hely a jól olvasható adatoknak.
- const panelW=340,panelH=410,panelX=photoW-panelW-18,panelY=Math.round(photoH*.40);
+ // Keskeny, áttetsző karácsonyfa alakú értékelőpanel a fotó felső sarkában.
+ // A felső elhelyezés és a lefelé szélesedő forma kevésbé takarja a fa törzsét/alsó ágait.
+ const panelW=258,panelH=326,panelX=photoW-panelW-22,panelY=Math.round(photoH*.075);
  const cx=panelX+panelW/2;
  const treePath=()=>{
   g.beginPath();
   g.moveTo(cx,panelY+8);
-  g.lineTo(cx+52,panelY+55);g.lineTo(cx+34,panelY+55);
-  g.lineTo(cx+102,panelY+120);g.lineTo(cx+80,panelY+120);
-  g.lineTo(cx+135,panelY+195);g.lineTo(cx+105,panelY+195);
-  g.lineTo(cx+160,panelY+270);g.lineTo(cx+112,panelY+270);
-  g.lineTo(cx+112,panelY+344);g.lineTo(cx-112,panelY+344);
-  g.lineTo(cx-112,panelY+270);g.lineTo(cx-160,panelY+270);
-  g.lineTo(cx-105,panelY+195);g.lineTo(cx-135,panelY+195);
-  g.lineTo(cx-80,panelY+120);g.lineTo(cx-102,panelY+120);
-  g.lineTo(cx-34,panelY+55);g.lineTo(cx-52,panelY+55);
+  g.lineTo(cx+27,panelY+48);g.lineTo(cx+17,panelY+48);
+  g.lineTo(cx+51,panelY+101);g.lineTo(cx+36,panelY+101);
+  g.lineTo(cx+76,panelY+160);g.lineTo(cx+56,panelY+160);
+  g.lineTo(cx+99,panelY+220);g.lineTo(cx+70,panelY+220);
+  g.lineTo(cx+70,panelY+276);g.lineTo(cx-70,panelY+276);
+  g.lineTo(cx-70,panelY+220);g.lineTo(cx-99,panelY+220);
+  g.lineTo(cx-56,panelY+160);g.lineTo(cx-76,panelY+160);
+  g.lineTo(cx-36,panelY+101);g.lineTo(cx-51,panelY+101);
+  g.lineTo(cx-17,panelY+48);g.lineTo(cx-27,panelY+48);
   g.closePath();
  };
- g.save();g.shadowColor="rgba(0,0,0,.42)";g.shadowBlur=24;
- g.fillStyle="rgba(4,29,21,.78)";treePath();g.fill();
- g.shadowBlur=0;g.strokeStyle="rgba(235,199,111,.88)";g.lineWidth=2.5;treePath();g.stroke();
+ g.save();g.shadowColor="rgba(0,0,0,.24)";g.shadowBlur=15;
+ g.fillStyle="rgba(4,29,21,.49)";treePath();g.fill();
+ g.shadowBlur=0;g.strokeStyle="rgba(235,199,111,.58)";g.lineWidth=1.8;treePath();g.stroke();
  // Small gold star crowns the tree-shaped glass panel.
- g.save();g.translate(cx,panelY+24);g.fillStyle="#f4d47e";g.shadowColor="#f4d47e";g.shadowBlur=12;
- g.beginPath();for(let i=0;i<10;i++){const r=i%2?7:15,ang=-Math.PI/2+i*Math.PI/5;const px=Math.cos(ang)*r,py=Math.sin(ang)*r;i?g.lineTo(px,py):g.moveTo(px,py)}g.closePath();g.fill();g.restore();
- g.textAlign="center";g.fillStyle="#f5e4b7";g.font="bold 17px system-ui";
- g.fillText("FENYŐM ÉRTÉKELÉSE",cx,panelY+150);
- g.fillStyle="#f1d27f";g.font="bold 55px system-ui";
- g.fillText((state.beauty?.score??"—")+"/10",cx,panelY+211);
- g.strokeStyle="rgba(255,255,255,.28)";g.lineWidth=1;g.beginPath();g.moveTo(cx-78,panelY+232);g.lineTo(cx+78,panelY+232);g.stroke();
- g.fillStyle="#f8f0dd";g.font="bold 19px system-ui";g.fillText("DŐLÉS",cx,panelY+270);
- g.fillStyle="#e9cf8b";g.font="bold 31px system-ui";g.fillText(Math.abs(state.roll).toFixed(1)+"°",cx,panelY+309);
- g.fillStyle="#f4ead5";g.font="17px system-ui";g.fillText(state.roll<-.25?"Balra dől":state.roll>.25?"Jobbra dől":"Függőleges",cx,panelY+337);
- g.fillStyle="#d4dfd5";g.font="14px system-ui";g.fillText("Büszkén mutasd a fád!",cx,panelY+378);
+ g.save();g.translate(cx,panelY+18);g.fillStyle="rgba(244,212,126,.88)";g.shadowColor="#f4d47e";g.shadowBlur=8;
+ g.beginPath();for(let i=0;i<10;i++){const r=i%2?5:11,ang=-Math.PI/2+i*Math.PI/5;const px=Math.cos(ang)*r,py=Math.sin(ang)*r;i?g.lineTo(px,py):g.moveTo(px,py)}g.closePath();g.fill();g.restore();
+ g.textAlign="center";g.fillStyle="rgba(255,244,218,.96)";g.font="bold 13px system-ui";
+ g.fillText("FENYŐM ÉRTÉKELÉSE",cx,panelY+112);
+ g.fillStyle="rgba(241,210,127,.98)";g.font="bold 43px system-ui";
+ g.fillText((state.beauty?.score??"—")+"/10",cx,panelY+169);
+ g.strokeStyle="rgba(255,255,255,.25)";g.lineWidth=1;g.beginPath();g.moveTo(cx-55,panelY+188);g.lineTo(cx+55,panelY+188);g.stroke();
+ g.fillStyle="rgba(255,248,235,.96)";g.font="bold 15px system-ui";g.fillText("DŐLÉS",cx,panelY+219);
+ g.fillStyle="rgba(233,207,139,.98)";g.font="bold 25px system-ui";g.fillText(Math.abs(state.roll).toFixed(1)+"°",cx,panelY+251);
+ g.fillStyle="rgba(255,244,226,.96)";g.font="14px system-ui";g.fillText(state.roll<-.25?"Balra dől":state.roll>.25?"Jobbra dől":"Függőleges",cx,panelY+273);
+ g.fillStyle="rgba(230,239,229,.88)";g.font="12px system-ui";g.fillText("Büszkén mutasd a fád!",cx,panelY+300);
  g.restore();
  // Thin warm frame only; the original photo remains the entire background.
  g.strokeStyle="rgba(225,193,111,.88)";g.lineWidth=3;g.beginPath();g.roundRect(2,2,photoW-4,photoH-4,22);g.stroke();
