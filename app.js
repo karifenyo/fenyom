@@ -136,7 +136,7 @@ async function registerCommunityEntry(){
  const visitorId=getVisitorId();
  if(!endpoint||!visitorId)return null;
  try{
-  const response=await fetch(endpoint.replace(/\\/$/,"")+"/entry",{
+  const response=await fetch(endpoint.replace(/\/$/,"")+"/entry",{
    method:"POST",headers:{"Content-Type":"application/json"},
    body:JSON.stringify({visitorId})
   });
