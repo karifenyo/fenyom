@@ -1,6 +1,6 @@
 (()=>{"use strict";
 const $=id=>document.getElementById(id),video=$("camera"),stage=$("cameraStage"),preview=$("resultPreview");
-const shareLogo=new Image();shareLogo.src="assets/fenyom-wordmark.svg?v=20261223-8";
+
 const state={stream:null,facing:"environment",sensor:false,roll:0,pitch:0,filteredRoll:null,filteredPitch:null,lastAt:0,beauty:null,timer:null,zoom:1,pointers:new Map(),pinchStart:0,pinchZoom:1,resultBlob:null,resultUrl:null,detectTimer:null,detectVotes:[],treeBox:null,treeDetected:false,detectMisses:0,trackMisses:0};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),wrap=v=>((v+180)%360+360)%360-180;
 function toast(s){const e=$("toast");e.textContent=s;e.classList.add("show");clearTimeout(state.timer);state.timer=setTimeout(()=>e.classList.remove("show"),2600)}
@@ -134,10 +134,16 @@ async function drawShareImage(snapshot){
  g.save();g.beginPath();g.rect(0,0,photoW,photoH);g.clip();
  g.drawImage(snapshot,(rect.width-dw)/2*sx,(rect.height-dh)/2*sy,dw*sx,dh*sy);
  g.restore();
- // Gold Fenyőm wordmark at upper-left. Draw a text fallback if the SVG is not ready yet.
- g.save();g.shadowColor="rgba(244,204,105,.65)";g.shadowBlur=12;
- if(shareLogo.complete&&shareLogo.naturalWidth){g.drawImage(shareLogo,30,24,220,70)}
- else {g.font="italic bold 52px cursive";g.fillStyle="#e9c66c";g.fillText("Fenyőm",34,78)}
+ // Draw the Fenyőm wordmark directly on the canvas: no external SVG/image load race.
+ g.save();
+ g.fillStyle="rgba(3,20,15,.62)";g.beginPath();g.roundRect(20,18,250,82,18);g.fill();
+ g.shadowColor="rgba(244,204,105,.78)";g.shadowBlur=13;
+ g.textAlign="left";g.textBaseline="alphabetic";
+ g.font="italic 700 58px Georgia, 'Times New Roman', serif";
+ g.lineJoin="round";g.lineWidth=1.5;g.strokeStyle="#76501b";g.strokeText("Fenyőm",34,79);
+ const wordGold=g.createLinearGradient(0,27,0,82);
+ wordGold.addColorStop(0,"#fff4c4");wordGold.addColorStop(.42,"#f1d17a");wordGold.addColorStop(1,"#c18a2e");
+ g.fillStyle=wordGold;g.fillText("Fenyőm",34,79);
  g.restore();
  // Keskeny, áttetsző karácsonyfa alakú értékelőpanel a fotó felső sarkában.
  // A felső elhelyezés és a lefelé szélesedő forma kevésbé takarja a fa törzsét/alsó ágait.
