@@ -10,12 +10,10 @@ export default {
   if(request.method==="OPTIONS")return new Response(null,{headers:cors});
   if(url.pathname==="/health"&&request.method==="GET")return json({ok:true,service:"Fenyőm counter"});
   if(url.pathname==="/entry"&&request.method==="POST"){
-   let body;try{body=await request.json()}catch{return json({error:"Invalid JSON"},400)}
-   const visitorId=String(body.visitorId||"");
-   if(!/^[a-zA-Z0-9-]{16,80}$/.test(visitorId))return json({error:"Invalid visitor ID"},400);
-   // D1 serializes writes. A unique visitor key makes retries idempotent.
-   await env.DB.prepare("INSERT INTO entries (number, visitor_id, created_at) SELECT COALESCE(MAX(number), 0) + 1, ?, CURRENT_TIMESTAMP FROM entries WHERE 1 ON CONFLICT(visitor_id) DO NOTHING").bind(visitorId).run();
-   const row=await env.DB.prepare("SELECT number FROM entries WHERE visitor_id=?").bind(visitorId).first();
+   // Every successful evaluation is a new tree; do not deduplicate by browser.
+   const entryId=crypto.randomUUID();
+   await env.DB.prepare("INSERT INTO entries (number, visitor_id, created_at) SELECT COALESCE(MAX(number), 0) + 1, ?, CURRENT_TIMESTAMP FROM entries WHERE 1").bind(entryId).run();
+   const row=await env.DB.prepare("SELECT number FROM entries WHERE visitor_id=?").bind(entryId).first();
    const total=await env.DB.prepare("SELECT COUNT(*) AS total FROM entries").first();
    return json({number:Number(row.number),total:Number(total.total)});
   }
