@@ -202,8 +202,8 @@ async function drawShareImage(snapshot){
  g.fillStyle="rgba(233,207,139,.98)";g.font="bold 25px system-ui";g.fillText(Math.abs(state.roll).toFixed(1)+"°",cx,panelY+251);
  g.fillStyle="rgba(255,244,226,.96)";g.font="14px system-ui";g.fillText(state.roll<-.25?"Balra dől":state.roll>.25?"Jobbra dől":"Függőleges",cx,panelY+273);
  g.fillStyle="rgba(230,239,229,.96)";g.font="bold 13px system-ui";
- const communityText=state.entryNumber?"Ez a "+state.entryNumber+". csodálatos fa!":"A közös számláló most nem érhető el.";
- if(state.entryNumber)g.fillText(communityText,cx,panelY+300);
+ const communityText=Number.isInteger(state.entryNumber)?"Ez a "+state.entryNumber+". csodálatos fa!":"";
+ if(communityText)g.fillText(communityText,cx,panelY+300);
  g.restore();
  // Richer festive gold frame: layered rails, engraved scrollwork, beadwork and ornaments.
  g.save();
@@ -300,7 +300,8 @@ function fallbackShare(groupUrl,message){
  window.location.assign(groupUrl);
 }
 function shareResult(){
- if(!state.resultBlob)return;
+ if(!state.resultBlob||state.shareCounted)return;
+ recordShareClick();
  const groupUrl="https://www.facebook.com/share/g/1EpkGKMq37/";
  let file;
  try{
@@ -331,7 +332,7 @@ function shareResult(){
   fallbackShare(groupUrl,"A közvetlen megosztás nem indult el. A kép mentése után megnyitjuk a Fenyőm csoportot.");
  }
 }
-function newMeasurement(){if(state.resultUrl){URL.revokeObjectURL(state.resultUrl);state.resultUrl=null}state.resultBlob=null;preview.removeAttribute("src");preview.hidden=true;state.beauty=null;state.zoom=1;setZoom(1);$("beautyScore").textContent="—";$("beautyLabel").textContent="Még nincs értékelés";$("beautyDetails").textContent="A kép színvilága, fényessége és a díszítés eloszlása alapján.";$("startCamera").disabled=false;$("startCamera").textContent="▣ Új mérés indítása";$("captureResult").disabled=true;$("captureResult").textContent="✦ Értékelés és kép rögzítése";$("shareResult").hidden=true;state.shareCounted=false;$("shareResult").disabled=false;$("shareResult").textContent="↗ Megosztás a Fenyőm csoportban";$("cameraStatus").textContent="KAMERA KÉSZ";$("sensorStatus").textContent="◉ Érzékelőre vár";$("cameraPlaceholder").hidden=false;$("treeGuide").hidden=false;startCamera()}
+function newMeasurement(){state.shareCounted=false;$("shareResult").disabled=false;$("shareResult").textContent="↗ Megosztás a Fenyőm csoportban";if(state.resultUrl){URL.revokeObjectURL(state.resultUrl);state.resultUrl=null}state.resultBlob=null;preview.removeAttribute("src");preview.hidden=true;state.beauty=null;state.zoom=1;setZoom(1);$("beautyScore").textContent="—";$("beautyLabel").textContent="Még nincs értékelés";$("beautyDetails").textContent="A kép színvilága, fényessége és a díszítés eloszlása alapján.";$("startCamera").disabled=false;$("startCamera").textContent="▣ Új mérés indítása";$("captureResult").disabled=true;$("captureResult").textContent="✦ Értékelés és kép rögzítése";$("shareResult").hidden=true;state.shareCounted=false;$("shareResult").disabled=false;$("shareResult").textContent="↗ Megosztás a Fenyőm csoportban";$("cameraStatus").textContent="KAMERA KÉSZ";$("sensorStatus").textContent="◉ Érzékelőre vár";$("cameraPlaceholder").hidden=false;$("treeGuide").hidden=false;startCamera()}
 $("startCamera").addEventListener("click",()=>{if(state.resultBlob)newMeasurement();else startCamera()});$("captureResult").addEventListener("click",capture);$("shareResult").addEventListener("click",shareResult);
 $("flipCamera").addEventListener("click",async()=>{state.facing=state.facing==="environment"?"user":"environment";if(state.stream)await startCamera()});
 window.addEventListener("beforeunload",stopCamera);stage.addEventListener("pointerdown",pointerDown);stage.addEventListener("pointermove",pointerMove);stage.addEventListener("pointerup",pointerUp);stage.addEventListener("pointercancel",pointerUp);
