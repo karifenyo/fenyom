@@ -18,7 +18,7 @@ function updateGauge(v){
 }
 async function startCamera(){
  if(!navigator.mediaDevices?.getUserMedia){toast("Kamerához HTTPS és támogatott böngésző szükséges.");return}
- stopCamera();try{state.stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:state.facing},width:{ideal:1920},height:{ideal:1080}}});video.srcObject=state.stream;await video.play();video.classList.add("active");preview.hidden=true;video.style.transform="scale("+state.zoom+")";$("cameraPlaceholder").hidden=true;$("cameraStatus").textContent="ÉLŐ KAMERA";startTreeDetection();$("startCamera").textContent="✓ Kamera aktív";$("startCamera").disabled=true;$("captureResult").disabled=false;resize();enableSensors()}catch(e){toast("A kamera nem indítható: "+e.message)}
+ stopCamera();try{state.stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:state.facing},width:{ideal:1920},height:{ideal:1080}}});video.srcObject=state.stream;await video.play();video.classList.add("active");$("treeGuide").hidden=false;preview.hidden=true;video.style.transform="scale("+state.zoom+")";$("cameraPlaceholder").hidden=true;$("cameraStatus").textContent="ÉLŐ KAMERA";startTreeDetection();$("startCamera").textContent="✓ Kamera aktív";$("startCamera").disabled=true;$("captureResult").disabled=false;resize();enableSensors()}catch(e){toast("A kamera nem indítható: "+e.message)}
 }
 function stopCamera(){clearInterval(state.detectTimer);state.detectTimer=null;if(state.stream)state.stream.getTracks().forEach(t=>t.stop());state.stream=null;video.srcObject=null;video.classList.remove("active")}
 function enableSensors(){
@@ -44,55 +44,65 @@ function orientation(e){
  $("sensorStatus").textContent="◉ DŐLÉSSZENZOR AKTÍV"
 }
 function detectChristmasTree(){
- // Shape-first live detector: green needles are a clue, not a hard gate.
  const W=240,H=300,c=document.createElement("canvas");c.width=W;c.height=H;
  const ctx=c.getContext("2d",{willReadFrequently:true}),sw=video.videoWidth,sh=video.videoHeight;
  if(!sw||!sh)return {ok:false,reason:"A kamerakép még nem olvasható."};
  const target=W/H,source=sw/sh;let cw=sw,ch=sh;if(source>target)cw=sh*target;else ch=sw/target;
  cw/=state.zoom;ch/=state.zoom;ctx.drawImage(video,(sw-cw)/2,(sh-ch)/2,cw,ch,0,0,W,H);
- const data=ctx.getImageData(0,0,W,H).data,mask=new Uint8Array(W*H);
- let count=0,minX=W,maxX=0,minY=H,maxY=0;
+ const d=ctx.getImageData(0,0,W,H).data,mask=new Uint8Array(W*H),expanded=new Uint8Array(W*H);
  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
-  const i=(y*W+x)*4,R=data[i],G=data[i+1],B=data[i+2];
-  const mx=Math.max(R,G,B),mn=Math.min(R,G,B),greenHue=G>=R*.99&&G>=B*.99&&(G-R)>-5;
-  const needle=greenHue&&G>22&&((G-R)>3||(G-B)>5)&&mx-mn>5;
-  if(needle){mask[y*W+x]=1;count++;minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y)}
+  const i=(y*W+x)*4,R=d[i],G=d[i+1],B=d[i+2];
+  const foliage=(G>R*1.04&&G>B*1.02&&G>28)||(G>R*.94&&G>B*1.12&&G<145&&R<105&&B<115);
+  if(foliage)mask[y*W+x]=1;
  }
- // Evaluate silhouette by horizontal bands; allow gaps caused by ornaments and lights.
- const bands=12,rows=[];
- for(let b=0;b<bands;b++){
-  const y0=Math.floor(H*(.08+b*.073)),y1=Math.floor(H*(.08+(b+1)*.073));
-  let n=0,x0=W,x1=0;
-  for(let y=y0;y<y1;y++)for(let x=0;x<W;x++)if(mask[y*W+x]){n++;x0=Math.min(x0,x);x1=Math.max(x1,x)}
-  rows.push({n,w:n?x1-x0+1:0,cx:n?(x0+x1)/2:W/2});
+ for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){
+  let hit=0;for(let yy=-1;yy<=1&&!hit;yy++)for(let xx=-1;xx<=1;xx++)if(mask[(y+yy)*W+x+xx]){hit=1;break}
+  if(hit)expanded[y*W+x]=1;
  }
- const active=rows.filter(r=>r.n>=8&&r.w>=8),first=rows.findIndex(r=>r.n>=8&&r.w>=8),last=rows.map(r=>r.n>=8&&r.w>=8).lastIndexOf(true);
- const span=first<0?0:last-first+1;
- const top=rows.slice(0,4).filter(r=>r.w).map(r=>r.w),bottom=rows.slice(7).filter(r=>r.w).map(r=>r.w);
- const avg=a=>a.length?a.reduce((s,v)=>s+v,0)/a.length:0;
- const topW=avg(top),bottomW=avg(bottom);
- const taper=bottomW>topW*1.12 || rows.slice(2).some((r,i)=>r.w>0&&rows[Math.max(0,i)].w>0&&r.w>rows[Math.max(0,i)].w*1.05);
- const mid=rows.filter(r=>r.w).map(r=>r.cx),center=avg(mid);
- const tall=(maxY-minY)>H*.34,wide=(maxX-minX)>W*.12;
- const coverage=active.length/bands,greenDensity=count/(W*H);
- // Shape plus foliage evidence; no centering requirement and no strict green-pixel minimum.
- const score=(coverage*.42)+(tall?.20:0)+(taper?.18:0)+(wide?.10:0)+(greenDensity>.018?.10:0);
- const ok=active.length>=4&&span>=5&&tall&&wide&&score>=.42;
- const box=count?{x:minX/W,y:minY/H,w:(maxX-minX+1)/W,h:(maxY-minY+1)/H}:null;
- return {ok,confidence:score,box,reason:ok?"Karácsonyfa felismerve.":"A fa körvonalát még keresi a kamera."};
+ const seen=new Uint8Array(W*H),queue=new Int32Array(W*H);let best=null;
+ for(let p=0;p<W*H;p++){
+  if(!expanded[p]||seen[p])continue;
+  let head=0,tail=0;queue[tail++]=p;seen[p]=1;
+  let minX=W,maxX=0,minY=H,maxY=0,area=0;
+  while(head<tail){
+   const q=queue[head++],x=q%W,y=(q/W)|0;area++;
+   minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);
+   for(let yy=-1;yy<=1;yy++)for(let xx=-1;xx<=1;xx++){
+    if(!xx&&!yy)continue;const nx=x+xx,ny=y+yy;if(nx<0||nx>=W||ny<0||ny>=H)continue;
+    const np=ny*W+nx;if(expanded[np]&&!seen[np]){seen[np]=1;queue[tail++]=np}
+   }
+  }
+  const bw=maxX-minX+1,bh=maxY-minY+1;if(area<90||bh<78||bw<22)continue;
+  const rowWidths=[];
+  for(let band=0;band<10;band++){
+   const y0=minY+Math.floor(bh*band/10),y1=minY+Math.floor(bh*(band+1)/10);let lo=W,hi=0,n=0;
+   for(let y=y0;y<y1;y++)for(let x=minX;x<=maxX;x++)if(expanded[y*W+x]){lo=Math.min(lo,x);hi=Math.max(hi,x);n++}
+   rowWidths.push(n>2?hi-lo+1:0);
+  }
+  const mean=v=>v.length?v.reduce((s,n)=>s+n,0)/v.length:0;
+  const top=mean(rowWidths.slice(0,3).filter(Boolean)),bottom=mean(rowWidths.slice(7).filter(Boolean));
+  const taper=bottom>top*1.12,active=rowWidths.filter(Boolean).length,aspect=bh/bw;
+  const score=Math.min(bh/H,.75)*.35+(active/10)*.25+(taper?.25:0)+Math.min(area/(W*H*.12),1)*.15;
+  if(!best||score>best.score)best={score,box:{x:minX/W,y:minY/H,w:bw/W,h:bh/H},taper,active,aspect,area};
+ }
+ if(!best)return {ok:false,reason:"Még nem találtam összefüggő fenyőlombot.",box:null};
+ const ok=best.active>=6&&best.aspect>=.85&&best.aspect<=4.2&&best.taper&&best.area>=180&&best.score>=.48;
+ return {ok,confidence:best.score,box:best.box,reason:ok?"Fenyőfa alakzat felismerve.":"A talált zöld alakzat nem elég fenyőfa-szerű."};
 }
 function updateTreeGuide(result){
  const guide=$("treeGuide"),label=$("treeGuideLabel");if(!guide)return;
+ guide.hidden=false;
  state.detectVotes.push(!!result.ok);if(state.detectVotes.length>5)state.detectVotes.shift();
  const stable=state.detectVotes.filter(Boolean).length>=3;
- state.treeDetected=stable;state.treeBox=result.box||state.treeBox;
+ state.treeDetected=stable;
+ const b=result.box||state.treeBox;
  guide.classList.toggle("detected",stable);guide.classList.toggle("searching",!stable);
- label.textContent=stable?"Fenyőfa felismerve":"Fenyőfa keresése…";
- if(result.box){const b=result.box;guide.style.left=(b.x*100)+"%";guide.style.top=(b.y*100)+"%";guide.style.width=(b.w*100)+"%";guide.style.height=(b.h*100)+"%"}
- else {guide.style.left="20%";guide.style.top="10%";guide.style.width="60%";guide.style.height="80%"}
+ label.textContent=stable?"Fenyőfa felismerve":result.box?"Faalak ellenőrzése…":"Fenyőfa keresése…";
+ if(b){guide.style.left=(b.x*100)+"%";guide.style.top=(b.y*100)+"%";guide.style.width=(b.w*100)+"%";guide.style.height=(b.h*100)+"%";state.treeBox=b}
+ else {guide.style.left="18%";guide.style.top="8%";guide.style.width="64%";guide.style.height="84%"}
 }
 function startTreeDetection(){
- clearInterval(state.detectTimer);state.detectVotes=[];state.treeDetected=false;state.treeBox=null;
+ $("treeGuide").hidden=false;clearInterval(state.detectTimer);state.detectVotes=[];state.treeDetected=false;state.treeBox=null;
  updateTreeGuide({ok:false});
  state.detectTimer=setInterval(()=>{if(video.readyState>=2&&video.classList.contains("active"))updateTreeGuide(detectChristmasTree())},450);
 }
