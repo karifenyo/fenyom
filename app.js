@@ -29,7 +29,7 @@ function enableSensors(){
 function orientation(e){
  if(!Number.isFinite(e.beta)||!Number.isFinite(e.gamma))return;
  const b=e.beta*Math.PI/180,g=e.gamma*Math.PI/180,screenAngle=(screen.orientation?.angle??window.orientation??0)*Math.PI/180;
- const gx=-Math.sin(g),gy=Math.sin(b)*Math.cos(g),gz=Math.cos(b)*Math.cos(g);
+ const gx=Math.sin(g),gy=Math.sin(b)*Math.cos(g),gz=Math.cos(b)*Math.cos(g);
  const sx=gx*Math.cos(screenAngle)+gy*Math.sin(screenAngle),sy=-gx*Math.sin(screenAngle)+gy*Math.cos(screenAngle);
  const rawRoll=Math.atan2(sx,Math.max(1e-6,Math.abs(sy)))*180/Math.PI;
  const rawPitch=Math.atan2(gz,Math.hypot(sx,sy))*180/Math.PI;
@@ -133,7 +133,7 @@ async function drawShareImage(){
  g.fillStyle="#c7d5c9";g.font="20px system-ui";g.fillText("KARÁCSONYFA ÉRTÉKELÉS",55,footerY+130);
  g.fillStyle="#e6c77b";g.font="bold 52px system-ui";g.textAlign="right";g.fillText((state.beauty?.score??"—")+"/10",1010,footerY+74);
  g.textAlign="left";g.fillStyle="#f5edda";g.font="bold 30px system-ui";g.fillText("Dőlés: "+Math.abs(state.roll).toFixed(1)+"°",55,footerY+167);
- g.fillStyle="#c7d5c9";g.font="24px system-ui";g.fillText((state.roll<-.25?"Balra":state.roll>.25?"Jobbra":"Függőleges")+" · "+(state.pitch<-.25?"Előre":state.pitch>.25?"Hátra":""),380,footerY+167);
+ g.fillStyle="#c7d5c9";g.font="24px system-ui";g.fillText(state.roll<-.25?"Balra dől":state.roll>.25?"Jobbra dől":"Függőleges",380,footerY+167);
  g.fillStyle="#b6c8bc";g.font="19px system-ui";g.fillText(state.beauty?.reason??"Játékos, képalapú díszítésértékelés",55,footerY+211);
  return new Promise(resolve=>out.toBlob(blob=>{const crop=document.createElement("canvas");crop.width=photoW;crop.height=Math.ceil(photoH);const cg=crop.getContext("2d");cg.drawImage(out,photo.x,photo.y,photo.w,photo.h,0,0,crop.width,crop.height);crop.toBlob(previewBlob=>resolve({blob,previewBlob}),"image/png")},"image/png"))
 }
