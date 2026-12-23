@@ -126,7 +126,7 @@ async function drawShareImage(){
  // Render the same contain + centered pinch zoom composition visible in the live preview.
  const sx=photoW/rect.width,sy=photoH/rect.height;
  g.drawImage(video,photo.x+(rect.width-dw)/2*sx,photo.y+(rect.height-dh)/2*sy,dw*sx,dh*sy);
- g.strokeStyle="#f0cf69";g.lineWidth=2;g.shadowColor="#f0cf69aa";g.shadowBlur=5;g.beginPath();g.moveTo(photo.x+photoW/2,photo.y+photoH*.12);g.lineTo(photo.x+photoW/2,photo.y+photoH*.88);g.stroke();g.restore();
+ g.restore();
  g.strokeStyle="#d8b967";g.lineWidth=3;g.beginPath();g.roundRect(photo.x,photo.y,photo.w,photo.h,24);g.stroke();
  g.fillStyle="#102f25";g.beginPath();g.roundRect(24,footerY,1032,246,22);g.fill();
  const logo=new Image();logo.src="assets/fenyom-logo.png";try{await new Promise((resolve,reject)=>{logo.onload=resolve;logo.onerror=reject});g.drawImage(logo,52,footerY+22,118,118)}catch(_){}
