@@ -45,63 +45,79 @@ function orientation(e){
  $("sensorStatus").textContent="◉ DŐLÉSSZENZOR AKTÍV"
 }
 function detectChristmasTree(){
- // Full-frame acquisition, then local ROI tracking around the last reliable tree position.
- const W=96,H=128,c=document.createElement("canvas");c.width=W;c.height=H;
+ // Shape-first conifer detector: green pixels are only candidate material.
+ // A candidate must form one coherent, centered silhouette that widens
+ // progressively from a narrow crown to a broad lower canopy.
+ const W=112,H=144,c=document.createElement("canvas");c.width=W;c.height=H;
  const ctx=c.getContext("2d",{willReadFrequently:true}),sw=video.videoWidth,sh=video.videoHeight;
  if(!sw||!sh)return {ok:false,reason:"A kamerakép még nem olvasható.",box:null};
- const target=W/H,source=sw/sh;let cw=sw,ch=sh;if(source>target)cw=sh*target;else ch=sw/target;
- cw/=state.zoom;ch/=state.zoom;ctx.drawImage(video,(sw-cw)/2,(sh-ch)/2,cw,ch,0,0,W,H);
+ const target=W/H,source=sw/sh;let cw=sw,ch=sh;
+ if(source>target)cw=sh*target;else ch=sw/target;
+ cw/=state.zoom;ch/=state.zoom;
+ ctx.drawImage(video,(sw-cw)/2,(sh-ch)/2,cw,ch,0,0,W,H);
  const d=ctx.getImageData(0,0,W,H).data;
  let rx0=0,ry0=0,rx1=W,ry1=H;
  const prev=state.treeBox;
- if(prev&&state.trackMisses<3){
+ if(prev&&state.trackMisses<2){
   const px=prev.x*W,py=prev.y*H,pw=prev.w*W,ph=prev.h*H;
-  const padX=Math.max(12,pw*.55),padY=Math.max(12,ph*.28);
+  const padX=Math.max(16,pw*.7),padY=Math.max(14,ph*.32);
   rx0=Math.max(0,Math.floor(px-padX));rx1=Math.min(W,Math.ceil(px+pw+padX));
   ry0=Math.max(0,Math.floor(py-padY));ry1=Math.min(H,Math.ceil(py+ph+padY));
  }
- const rows=[];let minX=W,maxX=0,minY=H,maxY=0,total=0;
- for(let band=0;band<12;band++){
-  const y0=ry0+Math.floor(band*(ry1-ry0)/12),y1=ry0+Math.floor((band+1)*(ry1-ry0)/12);
+ const bands=14,rows=[];let minX=W,maxX=0,minY=H,maxY=0,total=0;
+ for(let band=0;band<bands;band++){
+  const y0=ry0+Math.floor(band*(ry1-ry0)/bands),y1=ry0+Math.floor((band+1)*(ry1-ry0)/bands);
   let lo=W,hi=-1,count=0,sx=0;
   for(let y=y0;y<y1;y+=2)for(let x=rx0;x<rx1;x+=2){
    const i=(y*W+x)*4,R=d[i],G=d[i+1],B=d[i+2];
-   if((G>R*1.02&&G>B*1.02&&G>24)||(G>R*.94&&G>B*1.10&&G<145&&R<125&&B<135)){
-    count++;sx+=x;lo=Math.min(lo,x);hi=Math.max(hi,x);
-   }
+   const green=(G>R*1.12&&G>B*1.08&&G>34)||(G>R*1.04&&G>B*1.16&&G>48&&G<170&&R<125&&B<145);
+   if(green){count++;sx+=x;lo=Math.min(lo,x);hi=Math.max(hi,x)}
   }
-  rows.push({lo,hi,count,cx:count?sx/count:null,y0,y1});
-  if(count>=4){minX=Math.min(minX,lo);maxX=Math.max(maxX,hi);minY=Math.min(minY,y0);maxY=Math.max(maxY,y1-1);total+=count}
+  rows.push({lo,hi,count,cx:count?sx/count:null,width:count?hi-lo+1:0,y0,y1});
+  if(count>=5){minX=Math.min(minX,lo);maxX=Math.max(maxX,hi);minY=Math.min(minY,y0);maxY=Math.max(maxY,y1-1);total+=count}
  }
- const valid=rows.filter(r=>r.count>=4),top=rows.slice(0,4).filter(r=>r.count>=4),bottom=rows.slice(8).filter(r=>r.count>=4);
- if(valid.length<8||top.length<2||bottom.length<2)return {ok:false,reason:"Fenyőfa alakzat keresése.",box:null};
- const avg=a=>a.reduce((n,r)=>n+(r.hi-r.lo+1),0)/a.length;
- const topW=avg(top),bottomW=avg(bottom),allW=maxX-minX+1,bh=maxY-minY+1;
- const centers=valid.map(r=>r.cx),drift=Math.max(...centers)-Math.min(...centers);
- let drops=0,prevWidth=0;for(const r of rows){if(r.count<4)continue;const width=r.hi-r.lo+1;if(prevWidth&&width<prevWidth*.55)drops++;prevWidth=width}
- const taper=bottomW>topW*1.10&&topW<allW*.86;
- const centered=Math.abs((minX+maxX)/2-(rx0+rx1)/2)<(rx1-rx0)*.48&&drift<(rx1-rx0)*.58;
- if(!taper||!centered||drops>4||bh<Math.max(34,(ry1-ry0)*.35)||allW<12||bh/allW<.65||bh/allW>6||total<25)return {ok:false,reason:"Fenyőfa alakzat keresése.",box:null};
+ const valid=rows.filter(r=>r.count>=5);
+ if(valid.length<11||valid[0].y0>ry0+(ry1-ry0)*.24||valid[valid.length-1].y1<ry0+(ry1-ry0)*.76)
+  return {ok:false,reason:"Fenyőfa teljes sziluettjének keresése.",box:null};
+ // Reject fragmented detections and gaps: foliage must span almost the full height.
+ let longest=0,run=0;
+ for(const r of rows){run=r.count>=5?run+1:0;longest=Math.max(longest,run)}
+ if(longest<11)return {ok:false,reason:"Nem folytonos fenyőfa-alakzat.",box:null};
+ const widths=rows.map(r=>r.width),centers=rows.filter(r=>r.count>=5).map(r=>r.cx);
+ const top=widths.slice(0,4).filter(Boolean),middle=widths.slice(5,10).filter(Boolean),bottom=widths.slice(10).filter(Boolean);
+ const median=a=>{const z=[...a].sort((x,y)=>x-y);return z[Math.floor(z.length/2)]||0};
+ const topW=median(top),midW=median(middle),bottomW=median(bottom);
+ const overallW=maxX-minX+1,bh=maxY-minY+1;
+ // Count meaningful widening steps down the silhouette; a broad green rectangle
+ // or a cluster of unrelated green objects does not satisfy this profile.
+ let widening=0,shrinking=0,last=0;
+ for(const w of widths){if(!w)continue;if(last){if(w>=last*.88)widening++;else if(w<last*.72)shrinking++}last=w}
+ const center=centers.reduce((a,b)=>a+b,0)/centers.length;
+ const centerSpread=Math.max(...centers)-Math.min(...centers);
+ const centered=Math.abs(center-(rx0+rx1)/2)<(rx1-rx0)*.22&&centerSpread<(rx1-rx0)*.34;
+ const tapered=topW>0&&bottomW>topW*1.65&&midW>=topW*1.12&&bottomW>midW*.92;
+ const proportions=bh>=Math.max(48,(ry1-ry0)*.48)&&overallW>=16&&bh/overallW>=.85&&bh/overallW<=4.2;
+ if(!centered||!tapered||widening<8||shrinking>3||!proportions||total<42)
+  return {ok:false,reason:"A felismert forma nem eléggé hasonlít egy teljes karácsonyfára.",box:null};
  const box={x:Math.max(0,minX/W-.025),y:Math.max(0,minY/H-.025),w:Math.min(1,(maxX-minX+1)/W+.05),h:Math.min(1,(maxY-minY+1)/H+.05)};
- return {ok:true,confidence:.72,box,reason:"Fenyőfa alakzat felismerve."};
+ return {ok:true,confidence:.86,box,reason:"Fenyőfa sziluett felismerve."};
 }
 function updateTreeGuide(result){
  const guide=$("treeGuide"),label=$("treeGuideLabel");if(!guide)return;
  guide.hidden=false;
+ state.detectVotes.push(!!result.ok);
+ if(state.detectVotes.length>3)state.detectVotes.shift();
  if(result.ok){
-  state.detectMisses=0;
-  state.detectVotes.push(true);if(state.detectVotes.length>2)state.detectVotes.shift();
-  const b=result.box;
+  state.detectMisses=0;state.trackMisses=0;
   if(state.treeBox){
-   const old=state.treeBox,k=.38;
+   const old=state.treeBox,b=result.box,k=.32;
    state.treeBox={x:old.x+(b.x-old.x)*k,y:old.y+(b.y-old.y)*k,w:old.w+(b.w-old.w)*k,h:old.h+(b.h-old.h)*k};
-  }else state.treeBox={...b};
+  }else if(state.detectVotes.filter(Boolean).length>=3)state.treeBox={...result.box};
  }else{
-  state.detectMisses=(state.detectMisses||0)+1;
-  state.detectVotes.length=0;
+  state.detectMisses=(state.detectMisses||0)+1;state.trackMisses=(state.trackMisses||0)+1;
   if(state.detectMisses>=2)state.treeBox=null;
  }
- const stable=!!state.treeBox&&state.detectMisses<2;
+ const stable=state.detectVotes.length===3&&state.detectVotes.every(Boolean)&&!!state.treeBox;
  state.treeDetected=stable;
  guide.classList.toggle("detected",stable);guide.classList.toggle("searching",!stable);
  label.textContent=stable?"Fenyőfa felismerve":"Fenyőfa keresése…";
