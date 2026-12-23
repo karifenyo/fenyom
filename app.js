@@ -1,7 +1,7 @@
 (()=>{"use strict";
 const $=id=>document.getElementById(id),video=$("camera"),stage=$("cameraStage"),preview=$("resultPreview");
 
-const state={entryNumber:null,entryTotal:null,stream:null,facing:"environment",sensor:false,roll:0,pitch:0,filteredRoll:null,filteredPitch:null,lastAt:0,beauty:null,timer:null,zoom:1,pointers:new Map(),pinchStart:0,pinchZoom:1,resultBlob:null,resultUrl:null,detectTimer:null,detectVotes:[],treeBox:null,treeDetected:false,detectMisses:0,trackMisses:0};
+const state={entryNumber:null,entryTotal:null,shareCounted:false,stream:null,facing:"environment",sensor:false,roll:0,pitch:0,filteredRoll:null,filteredPitch:null,lastAt:0,beauty:null,timer:null,zoom:1,pointers:new Map(),pinchStart:0,pinchZoom:1,resultBlob:null,resultUrl:null,detectTimer:null,detectVotes:[],treeBox:null,treeDetected:false,detectMisses:0,trackMisses:0};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),wrap=v=>((v+180)%360+360)%360-180;
 function toast(s){const e=$("toast");e.textContent=s;e.classList.add("show");clearTimeout(state.timer);state.timer=setTimeout(()=>e.classList.remove("show"),2600)}
 function resize(){}
@@ -122,25 +122,29 @@ function rateDecoration(){
  const reasons=[];reasons.push(cr>.12?"változatos színek":"visszafogott színvilág");reasons.push(br>.1?"fényes részletek":"kevés világos dís");reasons.push(cov>.5?"kiegyensúlyozott képi eloszlás":"a színek egyenetlenül oszlanak el");
  state.beauty={score,reason:reasons.join(" · ")};$("beautyScore").textContent=score;$("beautyLabel").textContent=["Visszafogott","Egyszerű","Letisztult","Kedves","Hangulatos","Ünnepi","Látványos","Gazdagon díszített","Ragyogó","Mesés"][score-1];$("beautyDetails").textContent=state.beauty.reason;return state.beauty
 }
-// Community tree counter: each completed evaluation is one new tree entry.
-async function registerCommunityEntry(){
+// Read the approximate community share-click total for the next result image.
+async function loadShareCount(){
  const endpoint=window.FENYOM_COUNTER_API;
- if(!endpoint)return null;
+ if(!endpoint){state.entryNumber=null;return null}
  try{
-  const response=await fetch(endpoint.replace(/\/$/, "")+"/entry",{
-   method:"POST",headers:{"Content-Type":"application/json"},body:"{}"
-  });
+  const response=await fetch(endpoint.replace(/\/$/,"")+"/stats",{cache:"no-store"});
   if(!response.ok)throw new Error("HTTP "+response.status);
   const data=await response.json();
-  if(!Number.isInteger(data.number)||!Number.isInteger(data.total))throw new Error("Érvénytelen számláló-válasz");
-  state.entryNumber=data.total;
-  state.entryTotal=data.total;
-  return data;
- }catch(error){
-  console.warn("Fenyőm közös fenyőszámláló nem érhető el:",error);
-  state.entryNumber=null;state.entryTotal=null;
-  return null;
- }
+  if(!Number.isInteger(data.total))throw new Error("Érvénytelen számláló-válasz");
+  state.entryNumber=data.total;return data.total;
+ }catch(error){console.warn("Fenyőm közös kattintásszámláló nem érhető el:",error);state.entryNumber=null;return null}
+}
+function recordShareClick(){
+ const endpoint=window.FENYOM_COUNTER_API;
+ if(state.shareCounted)return;
+ state.shareCounted=true;
+ $("shareResult").disabled=true;
+ $("shareResult").textContent="✓ Megosztás elindítva";
+ if(!endpoint)return;
+ fetch(endpoint.replace(/\/$/,"")+"/share-click",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}",keepalive:true})
+  .then(r=>{if(!r.ok)throw new Error("HTTP "+r.status);return r.json()})
+  .then(data=>{if(Number.isInteger(data.total))state.entryNumber=data.total})
+  .catch(error=>console.warn("A megosztáskattintás számlálása nem sikerült:",error));
 }
 async function drawShareImage(snapshot){
  const rect=stage.getBoundingClientRect(),sourceRatio=rect.height/rect.width;
@@ -274,7 +278,7 @@ async function capture(){
   video.pause();video.classList.remove("active");stopCamera();
   $("cameraStatus").textContent="KÉP FELDOLGOZÁSA";
   $("cameraHint").textContent="A rögzített kép kiértékelése folyamatban…";
-  const counterResult=await registerCommunityEntry();const result=await drawShareImage(snapshot);if(!result?.blob||!result?.previewBlob){toast("A kép nem készíthető el.");captureButton.disabled=false;captureButton.textContent="✦ Értékelés és kép rögzítése";return}
+  state.shareCounted=false;$("shareResult").disabled=false;$("shareResult").textContent="↗ Megosztás a Fenyőm csoportban";await loadShareCount();const result=await drawShareImage(snapshot);if(!result?.blob||!result?.previewBlob){toast("A kép nem készíthető el.");captureButton.disabled=false;captureButton.textContent="✦ Értékelés és kép rögzítése";return}
  state.resultBlob=result.blob;if(state.resultUrl)URL.revokeObjectURL(state.resultUrl);state.resultUrl=URL.createObjectURL(result.previewBlob);
  preview.src=state.resultUrl;preview.hidden=false;video.classList.remove("active");stopCamera();$("treeGuide").hidden=true;
  $("cameraPlaceholder").hidden=true;$("cameraStatus").textContent="ÉRTÉKELÉS ELKÉSZÜLT";$("sensorStatus").textContent="◉ KAMERA KIKAPCSOLVA";$("startCamera").disabled=false;$("startCamera").textContent="↻ Kamera újraindítása";
@@ -327,7 +331,7 @@ function shareResult(){
   fallbackShare(groupUrl,"A közvetlen megosztás nem indult el. A kép mentése után megnyitjuk a Fenyőm csoportot.");
  }
 }
-function newMeasurement(){if(state.resultUrl){URL.revokeObjectURL(state.resultUrl);state.resultUrl=null}state.resultBlob=null;preview.removeAttribute("src");preview.hidden=true;state.beauty=null;state.zoom=1;setZoom(1);$("beautyScore").textContent="—";$("beautyLabel").textContent="Még nincs értékelés";$("beautyDetails").textContent="A kép színvilága, fényessége és a díszítés eloszlása alapján.";$("startCamera").disabled=false;$("startCamera").textContent="▣ Új mérés indítása";$("captureResult").disabled=true;$("captureResult").textContent="✦ Értékelés és kép rögzítése";$("shareResult").hidden=true;$("cameraStatus").textContent="KAMERA KÉSZ";$("sensorStatus").textContent="◉ Érzékelőre vár";$("cameraPlaceholder").hidden=false;$("treeGuide").hidden=false;startCamera()}
+function newMeasurement(){if(state.resultUrl){URL.revokeObjectURL(state.resultUrl);state.resultUrl=null}state.resultBlob=null;preview.removeAttribute("src");preview.hidden=true;state.beauty=null;state.zoom=1;setZoom(1);$("beautyScore").textContent="—";$("beautyLabel").textContent="Még nincs értékelés";$("beautyDetails").textContent="A kép színvilága, fényessége és a díszítés eloszlása alapján.";$("startCamera").disabled=false;$("startCamera").textContent="▣ Új mérés indítása";$("captureResult").disabled=true;$("captureResult").textContent="✦ Értékelés és kép rögzítése";$("shareResult").hidden=true;state.shareCounted=false;$("shareResult").disabled=false;$("shareResult").textContent="↗ Megosztás a Fenyőm csoportban";$("cameraStatus").textContent="KAMERA KÉSZ";$("sensorStatus").textContent="◉ Érzékelőre vár";$("cameraPlaceholder").hidden=false;$("treeGuide").hidden=false;startCamera()}
 $("startCamera").addEventListener("click",()=>{if(state.resultBlob)newMeasurement();else startCamera()});$("captureResult").addEventListener("click",capture);$("shareResult").addEventListener("click",shareResult);
 $("flipCamera").addEventListener("click",async()=>{state.facing=state.facing==="environment"?"user":"environment";if(state.stream)await startCamera()});
 window.addEventListener("beforeunload",stopCamera);stage.addEventListener("pointerdown",pointerDown);stage.addEventListener("pointermove",pointerMove);stage.addEventListener("pointerup",pointerUp);stage.addEventListener("pointercancel",pointerUp);
