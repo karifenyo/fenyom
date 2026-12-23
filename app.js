@@ -123,8 +123,11 @@ function rateDecoration(){
  state.beauty={score,reason:reasons.join(" · ")};$("beautyScore").textContent=score;$("beautyLabel").textContent=["Visszafogott","Egyszerű","Letisztult","Kedves","Hangulatos","Ünnepi","Látványos","Gazdagon díszített","Ragyogó","Mesés"][score-1];$("beautyDetails").textContent=state.beauty.reason;return state.beauty
 }
 async function drawShareImage(snapshot){
- const rect=stage.getBoundingClientRect(),photoW=900,photoH=photoW*rect.height/rect.width,out=document.createElement("canvas");
- out.width=photoW;out.height=Math.ceil(photoH);const g=out.getContext("2d");
+ const rect=stage.getBoundingClientRect(),sourceRatio=rect.height/rect.width;
+ // Cap result image to about 1.15 megapixels on mobile while preserving portrait ratio.
+ const photoW=Math.min(900,Math.round(Math.sqrt(1150000/sourceRatio)));
+ const photoH=Math.round(photoW*sourceRatio),out=document.createElement("canvas");
+ out.width=photoW;out.height=photoH;const g=out.getContext("2d");
  const vw=snapshot.width,vh=snapshot.height,fit=Math.min(rect.width/vw,rect.height/vh),dw=vw*fit*state.zoom,dh=vh*fit*state.zoom;
  const sx=photoW/rect.width,sy=photoH/rect.height;
  g.fillStyle="#020b08";g.fillRect(0,0,out.width,out.height);
@@ -169,7 +172,7 @@ async function drawShareImage(snapshot){
  g.restore();
  // Thin warm frame only; the original photo remains the entire background.
  g.strokeStyle="rgba(225,193,111,.88)";g.lineWidth=3;g.beginPath();g.roundRect(2,2,photoW-4,photoH-4,22);g.stroke();
- return new Promise(resolve=>out.toBlob(blob=>resolve({blob,previewBlob:blob}),"image/jpeg",.84));
+ return new Promise((resolve,reject)=>out.toBlob(blob=>blob?resolve({blob,previewBlob:blob}):reject(new Error("JPEG-kódolás sikertelen")),"image/jpeg",.78));
 }
 async function capture(){
  if(!video.classList.contains("active")||video.readyState<2){toast("Előbb indítsd el a kamerát.");return}
@@ -181,7 +184,7 @@ async function capture(){
   if(!state.treeDetected||!treeCheck.ok){$("beautyScore").textContent="—";$("beautyLabel").textContent="Nem sikerült felismerni a karácsonyfát";$("beautyDetails").textContent=treeCheck.reason+" Igazítsd a fát a kép közepére, és próbáld újra.";toast("Karácsonyfa nem azonosítható biztosan. Kérlek, a fáról készíts képet.");captureButton.disabled=false;captureButton.textContent="✦ Értékelés és kép rögzítése";return}
   // Freeze the exact camera frame synchronously at the tap, before logo loading or image encoding.
   const snapshot=document.createElement("canvas");
-  const captureScale=Math.min(1,1280/video.videoWidth);snapshot.width=Math.round(video.videoWidth*captureScale);snapshot.height=Math.round(video.videoHeight*captureScale);
+  const captureScale=Math.min(1,960/video.videoWidth);snapshot.width=Math.round(video.videoWidth*captureScale);snapshot.height=Math.round(video.videoHeight*captureScale);
   snapshot.getContext("2d").drawImage(video,0,0,snapshot.width,snapshot.height);
   rateDecoration();const result=await drawShareImage(snapshot);if(!result?.blob||!result?.previewBlob){toast("A kép nem készíthető el.");captureButton.disabled=false;captureButton.textContent="✦ Értékelés és kép rögzítése";return}
  state.resultBlob=result.blob;if(state.resultUrl)URL.revokeObjectURL(state.resultUrl);state.resultUrl=URL.createObjectURL(result.previewBlob);
