@@ -14,7 +14,7 @@ export default {
    const visitorId=String(body.visitorId||"");
    if(!/^[a-zA-Z0-9-]{16,80}$/.test(visitorId))return json({error:"Invalid visitor ID"},400);
    // D1 serializes writes. A unique visitor key makes retries idempotent.
-   await env.DB.prepare("INSERT OR IGNORE INTO entries (visitor_id, created_at) VALUES (?, CURRENT_TIMESTAMP)").bind(visitorId).run();
+   await env.DB.prepare("INSERT INTO entries (number, visitor_id, created_at) SELECT COALESCE(MAX(number), 0) + 1, ?, CURRENT_TIMESTAMP FROM entries WHERE 1 ON CONFLICT(visitor_id) DO NOTHING").bind(visitorId).run();
    const row=await env.DB.prepare("SELECT number FROM entries WHERE visitor_id=?").bind(visitorId).first();
    const total=await env.DB.prepare("SELECT COUNT(*) AS total FROM entries").first();
    return json({number:Number(row.number),total:Number(total.total)});
