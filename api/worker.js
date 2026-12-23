@@ -9,17 +9,14 @@ export default {
   const url=new URL(request.url);
   if(request.method==="OPTIONS")return new Response(null,{headers:cors});
   if(url.pathname==="/health"&&request.method==="GET")return json({ok:true,service:"Fenyőm counter"});
-  if(url.pathname==="/entry"&&request.method==="POST"){
-   // Every successful evaluation is a new tree; do not deduplicate by browser.
-   const entryId=crypto.randomUUID();
-   await env.DB.prepare("INSERT INTO entries (number, visitor_id, created_at) SELECT COALESCE(MAX(number), 0) + 1, ?, CURRENT_TIMESTAMP FROM entries").bind(entryId).run();
-   const row=await env.DB.prepare("SELECT number FROM entries WHERE visitor_id=?").bind(entryId).first();
-   const total=await env.DB.prepare("SELECT COUNT(*) AS total FROM entries").first();
-   return json({number:Number(row.number),total:Number(total.total)});
+  if(url.pathname==="/share-click"&&request.method==="POST"){
+   // One increment per explicit share-button action; frontend also locks the button per result.
+   const row=await env.DB.prepare("UPDATE counter SET total=total+1 WHERE id=1 RETURNING total").first();
+   return json({total:Number(row?.total??0)});
   }
   if(url.pathname==="/stats"&&request.method==="GET"){
-   const row=await env.DB.prepare("SELECT COUNT(*) AS total FROM entries").first();
-   return json({total:Number(row.total)});
+   const row=await env.DB.prepare("SELECT total FROM counter WHERE id=1").first();
+   return json({total:Number(row?.total??0)});
   }
   return json({error:"Not found"},404);
  }
