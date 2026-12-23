@@ -209,7 +209,7 @@ async function drawShareImage(snapshot){
  g.fillStyle="rgba(255,248,235,.96)";g.font="bold 15px system-ui";g.fillText("DŐLÉS",cx,panelY+219);
  g.fillStyle="rgba(233,207,139,.98)";g.font="bold 25px system-ui";g.fillText(Math.abs(state.roll).toFixed(1)+"°",cx,panelY+251);
  g.fillStyle="rgba(255,244,226,.96)";g.font="14px system-ui";g.fillText(state.roll<-.25?"Balra dől":state.roll>.25?"Jobbra dől":"Függőleges",cx,panelY+273);
- g.fillStyle="rgba(230,239,229,.96)";g.font="bold 13px system-ui";g.fillText(state.entryNumber?"TE VAGY A "+state.entryNumber+".:"Büszkén mutasd a fád!",cx,panelY+300);
+ g.fillStyle="rgba(230,239,229,.96)";g.font="bold 13px system-ui";g.fillText(state.entryNumber?"TE VAGY A "+state.entryNumber+".":"Büszkén mutasd a fád!",cx,panelY+300);
  g.restore();
  // Richer festive gold frame: layered rails, engraved scrollwork, beadwork and ornaments.
  g.save();
@@ -241,7 +241,8 @@ async function drawShareImage(snapshot){
   g.beginPath();g.moveTo(55,0);g.lineTo(62,7);g.lineTo(55,14);g.lineTo(48,7);g.closePath();g.fill();g.stroke();
   g.restore();
  };
- // Leave the upper-left corner clear so the Fenyőm wordmark has its own space.\n corner(photoW-19,19,-1,1);corner(19,photoH-19,1,-1);corner(photoW-19,photoH-19,-1,-1);
+ // Leave the upper-left corner clear so the Fenyőm wordmark has its own space.
+ corner(photoW-19,19,-1,1);corner(19,photoH-19,1,-1);corner(photoW-19,photoH-19,-1,-1);
  // Centerpiece medallions on each side.
  const medallion=(x,y,rot=0)=>{
   g.save();g.translate(x,y);g.rotate(rot);
