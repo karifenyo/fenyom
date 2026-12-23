@@ -1,6 +1,6 @@
 (()=>{"use strict";
 const $=id=>document.getElementById(id),video=$("camera"),stage=$("cameraStage"),preview=$("resultPreview");
-const state={stream:null,facing:"environment",sensor:false,roll:0,pitch:0,filteredRoll:null,filteredPitch:null,lastAt:0,beauty:null,timer:null,zoom:1,pointers:new Map(),pinchStart:0,pinchZoom:1,resultBlob:null,resultUrl:null};
+const state={stream:null,facing:"environment",sensor:false,roll:0,pitch:0,filteredRoll:null,filteredPitch:null,lastAt:0,beauty:null,timer:null,zoom:1,pointers:new Map(),pinchStart:0,pinchZoom:1,resultBlob:null,resultUrl:null,detectTimer:null,detectVotes:[],treeBox:null,treeDetected:false};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),wrap=v=>((v+180)%360+360)%360-180;
 function toast(s){const e=$("toast");e.textContent=s;e.classList.add("show");clearTimeout(state.timer);state.timer=setTimeout(()=>e.classList.remove("show"),2600)}
 function resize(){}
@@ -18,9 +18,9 @@ function updateGauge(v){
 }
 async function startCamera(){
  if(!navigator.mediaDevices?.getUserMedia){toast("Kamerához HTTPS és támogatott böngésző szükséges.");return}
- stopCamera();try{state.stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:state.facing},width:{ideal:1920},height:{ideal:1080}}});video.srcObject=state.stream;await video.play();video.classList.add("active");preview.hidden=true;video.style.transform="scale("+state.zoom+")";$("cameraPlaceholder").hidden=true;$("cameraStatus").textContent="ÉLŐ KAMERA";$("startCamera").textContent="✓ Kamera aktív";$("startCamera").disabled=true;$("captureResult").disabled=false;resize();enableSensors()}catch(e){toast("A kamera nem indítható: "+e.message)}
+ stopCamera();try{state.stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:state.facing},width:{ideal:1920},height:{ideal:1080}}});video.srcObject=state.stream;await video.play();video.classList.add("active");preview.hidden=true;video.style.transform="scale("+state.zoom+")";$("cameraPlaceholder").hidden=true;$("cameraStatus").textContent="ÉLŐ KAMERA";startTreeDetection();$("startCamera").textContent="✓ Kamera aktív";$("startCamera").disabled=true;$("captureResult").disabled=false;resize();enableSensors()}catch(e){toast("A kamera nem indítható: "+e.message)}
 }
-function stopCamera(){if(state.stream)state.stream.getTracks().forEach(t=>t.stop());state.stream=null;video.srcObject=null;video.classList.remove("active")}
+function stopCamera(){clearInterval(state.detectTimer);state.detectTimer=null;if(state.stream)state.stream.getTracks().forEach(t=>t.stop());state.stream=null;video.srcObject=null;video.classList.remove("active")}
 function enableSensors(){
  if(typeof DeviceOrientationEvent==="undefined"){toast("A készülék nem szolgáltat tájolási adatot.");return}
  const request=typeof DeviceOrientationEvent.requestPermission==="function"?DeviceOrientationEvent.requestPermission():Promise.resolve("granted");
@@ -44,36 +44,59 @@ function orientation(e){
  $("sensorStatus").textContent="◉ DŐLÉSSZENZOR AKTÍV"
 }
 function detectChristmasTree(){
- // Forgiving, shape-aware tree detector. Decorations, low exposure and dark needles
- // must not cause a valid tree to be rejected by a single hard threshold.
+ // Shape-first live detector: green needles are a clue, not a hard gate.
  const W=240,H=300,c=document.createElement("canvas");c.width=W;c.height=H;
  const ctx=c.getContext("2d",{willReadFrequently:true}),sw=video.videoWidth,sh=video.videoHeight;
  if(!sw||!sh)return {ok:false,reason:"A kamerakép még nem olvasható."};
  const target=W/H,source=sw/sh;let cw=sw,ch=sh;if(source>target)cw=sh*target;else ch=sw/target;
  cw/=state.zoom;ch/=state.zoom;ctx.drawImage(video,(sw-cw)/2,(sh-ch)/2,cw,ch,0,0,W,H);
- const p=ctx.getImageData(0,0,W,H).data,mask=new Uint8Array(W*H);let green=0,minX=W,maxX=0,minY=H,maxY=0;
+ const data=ctx.getImageData(0,0,W,H).data,mask=new Uint8Array(W*H);
+ let count=0,minX=W,maxX=0,minY=H,maxY=0;
  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
-  const i=(y*W+x)*4,R=p[i],G=p[i+1],B=p[i+2];
-  const isGreen=G>28&&G>R*1.08&&G>B*1.025&&(G-R)>4;
-  if(isGreen){mask[y*W+x]=1;green++;minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y)}
+  const i=(y*W+x)*4,R=data[i],G=data[i+1],B=data[i+2];
+  const mx=Math.max(R,G,B),mn=Math.min(R,G,B),greenHue=G>=R*.99&&G>=B*.99&&(G-R)>-5;
+  const needle=greenHue&&G>22&&((G-R)>3||(G-B)>5)&&mx-mn>5;
+  if(needle){mask[y*W+x]=1;count++;minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y)}
  }
- if(green<650)return {ok:false,reason:"Kevés fenyőzöld lomb látszik. Próbáld közelebbről vagy világosabban lefényképezni."};
- const bands=12,stats=[];
+ // Evaluate silhouette by horizontal bands; allow gaps caused by ornaments and lights.
+ const bands=12,rows=[];
  for(let b=0;b<bands;b++){
-  const y0=Math.floor(H*(.04+b*.078)),y1=Math.floor(H*(.04+(b+1)*.078));let n=0,x0=W,x1=0,sum=0;
-  for(let y=y0;y<y1;y++)for(let x=8;x<W-8;x++)if(mask[y*W+x]){n++;x0=Math.min(x0,x);x1=Math.max(x1,x);sum+=x}
-  stats.push({n,w:n?x1-x0+1:0,cx:n?sum/n:W/2});
+  const y0=Math.floor(H*(.08+b*.073)),y1=Math.floor(H*(.08+(b+1)*.073));
+  let n=0,x0=W,x1=0;
+  for(let y=y0;y<y1;y++)for(let x=0;x<W;x++)if(mask[y*W+x]){n++;x0=Math.min(x0,x);x1=Math.max(x1,x)}
+  rows.push({n,w:n?x1-x0+1:0,cx:n?(x0+x1)/2:W/2});
  }
- const active=stats.filter(s=>s.n>=28),first=stats.findIndex(s=>s.n>=28),last=stats.map(s=>s.n>=28).lastIndexOf(true);
- const span=first>=0?last-first+1:0,top=stats.slice(0,4).reduce((a,s)=>a+s.w,0)/4,bottom=stats.slice(7).reduce((a,s)=>a+s.w,0)/5;
- const center=(minX+maxX)/2,centered=Math.abs(center-W/2)<W*.31;
- const taper=bottom>top*1.08||active.some((s,i)=>i>1&&s.w>active[0].w*1.35);
- const density=green/(W*H),coverage=active.length/12;
- // A tree can be recognized with partial branches and ornaments: use combined evidence.
- const score=coverage*.38+(centered?.22:0)+(taper?.20:0)+(density>.025?.12:0)+(span>=6?.08:0);
- const ok=active.length>=5&&span>=6&&centered&&(taper||density>.10)&&score>=.48;
- return {ok,confidence:score,reason:ok?"Karácsonyfa felismerve.":"A képen még nem elég egyértelmű a fa alakja. Igazítsd középre, vagy próbálj egy kicsit közelebbi képet."};
+ const active=rows.filter(r=>r.n>=8&&r.w>=8),first=rows.findIndex(r=>r.n>=8&&r.w>=8),last=rows.map(r=>r.n>=8&&r.w>=8).lastIndexOf(true);
+ const span=first<0?0:last-first+1;
+ const top=rows.slice(0,4).filter(r=>r.w).map(r=>r.w),bottom=rows.slice(7).filter(r=>r.w).map(r=>r.w);
+ const avg=a=>a.length?a.reduce((s,v)=>s+v,0)/a.length:0;
+ const topW=avg(top),bottomW=avg(bottom);
+ const taper=bottomW>topW*1.12 || rows.slice(2).some((r,i)=>r.w>0&&rows[Math.max(0,i)].w>0&&r.w>rows[Math.max(0,i)].w*1.05);
+ const mid=rows.filter(r=>r.w).map(r=>r.cx),center=avg(mid);
+ const tall=(maxY-minY)>H*.34,wide=(maxX-minX)>W*.12;
+ const coverage=active.length/bands,greenDensity=count/(W*H);
+ // Shape plus foliage evidence; no centering requirement and no strict green-pixel minimum.
+ const score=(coverage*.42)+(tall?.20:0)+(taper?.18:0)+(wide?.10:0)+(greenDensity>.018?.10:0);
+ const ok=active.length>=4&&span>=5&&tall&&wide&&score>=.42;
+ const box=count?{x:minX/W,y:minY/H,w:(maxX-minX+1)/W,h:(maxY-minY+1)/H}:null;
+ return {ok,confidence:score,box,reason:ok?"Karácsonyfa felismerve.":"A fa körvonalát még keresi a kamera."};
 }
+function updateTreeGuide(result){
+ const guide=$("treeGuide"),label=$("treeGuideLabel");if(!guide)return;
+ state.detectVotes.push(!!result.ok);if(state.detectVotes.length>5)state.detectVotes.shift();
+ const stable=state.detectVotes.filter(Boolean).length>=3;
+ state.treeDetected=stable;state.treeBox=result.box||state.treeBox;
+ guide.classList.toggle("detected",stable);guide.classList.toggle("searching",!stable);
+ label.textContent=stable?"Fenyőfa felismerve":"Fenyőfa keresése…";
+ if(result.box){const b=result.box;guide.style.left=(b.x*100)+"%";guide.style.top=(b.y*100)+"%";guide.style.width=(b.w*100)+"%";guide.style.height=(b.h*100)+"%"}
+ else {guide.style.left="20%";guide.style.top="10%";guide.style.width="60%";guide.style.height="80%"}
+}
+function startTreeDetection(){
+ clearInterval(state.detectTimer);state.detectVotes=[];state.treeDetected=false;state.treeBox=null;
+ updateTreeGuide({ok:false});
+ state.detectTimer=setInterval(()=>{if(video.readyState>=2&&video.classList.contains("active"))updateTreeGuide(detectChristmasTree())},450);
+}
+
 function rateDecoration(){
  const w=160,h=160,c=document.createElement("canvas");c.width=w;c.height=h;const x=c.getContext("2d",{willReadFrequently:true});x.drawImage(video,0,0,w,h);const data=x.getImageData(0,0,w,h).data;let colorful=0,bright=0,total=0;const bins=new Set(),q=[0,0,0,0];
  for(let y=8;y<h-8;y+=3)for(let xx=8;xx<w-8;xx+=3){const i=(y*w+xx)*4,R=data[i],G=data[i+1],B=data[i+2],mx=Math.max(R,G,B),mn=Math.min(R,G,B),sat=mx?(mx-mn)/mx:0;total++;if(sat>.34&&mx>65){colorful++;bins.add((R>>6)+":"+ (G>>6)+":"+(B>>6));q[(y>=h/2?2:0)+(xx>=w/2?1:0)]++}if((R+G+B)/3>175)bright++}
@@ -104,16 +127,16 @@ async function drawShareImage(){
 }
 async function capture(){
  if(!video.classList.contains("active")||video.readyState<2){toast("Előbb indítsd el a kamerát.");return}
- try{const treeCheck=detectChristmasTree();if(!treeCheck.ok){$("beautyScore").textContent="—";$("beautyLabel").textContent="Nem sikerült felismerni a karácsonyfát";$("beautyDetails").textContent=treeCheck.reason+" Igazítsd a fát a kép közepére, és próbáld újra.";toast("Karácsonyfa nem azonosítható biztosan. Kérlek, a fáról készíts képet.");return}rateDecoration();const result=await drawShareImage();if(!result?.blob||!result?.previewBlob){toast("A kép nem készíthető el.");return}
+ try{const treeCheck=state.treeDetected?{ok:true}:detectChristmasTree();if(!treeCheck.ok){$("beautyScore").textContent="—";$("beautyLabel").textContent="Nem sikerült felismerni a karácsonyfát";$("beautyDetails").textContent=treeCheck.reason+" Igazítsd a fát a kép közepére, és próbáld újra.";toast("Karácsonyfa nem azonosítható biztosan. Kérlek, a fáról készíts képet.");return}rateDecoration();const result=await drawShareImage();if(!result?.blob||!result?.previewBlob){toast("A kép nem készíthető el.");return}
  state.resultBlob=result.blob;if(state.resultUrl)URL.revokeObjectURL(state.resultUrl);state.resultUrl=URL.createObjectURL(result.previewBlob);
- preview.src=state.resultUrl;preview.hidden=false;video.classList.remove("active");stopCamera();
+ preview.src=state.resultUrl;preview.hidden=false;video.classList.remove("active");stopCamera();$("treeGuide").hidden=true;
  $("cameraPlaceholder").hidden=true;$("cameraStatus").textContent="ÉRTÉKELÉS ELKÉSZÜLT";$("sensorStatus").textContent="◉ KAMERA KIKAPCSOLVA";$("startCamera").disabled=false;$("startCamera").textContent="↻ Kamera újraindítása";
  $("cameraHint").textContent="Elkészült a megosztható eredménykép";$("captureResult").disabled=true;$("captureResult").textContent="✓ Értékelés elkészült";$("shareResult").hidden=false;
  window.removeEventListener("deviceorientation",orientation,true);state.sensor=false;
  }catch(e){toast("A rögzítés nem sikerült: "+e.message)}
 }
 async function shareResult(){if(!state.resultBlob)return;const file=new File([state.resultBlob],"fenyom-eredmeny.png",{type:"image/png"});try{if(navigator.canShare?.({files:[file]}))await navigator.share({files:[file],title:"Fenyőm – karácsonyfa értékelés",text:"A mi karácsonyfánk Fenyőm értékelése."});else{const a=document.createElement("a");a.href=state.resultUrl;a.download=file.name;a.click();toast("Az eredménykép letöltése elindult.")}}catch(e){if(e.name!=="AbortError")toast("A megosztás nem sikerült: "+e.message)}}
-function newMeasurement(){if(state.resultUrl){URL.revokeObjectURL(state.resultUrl);state.resultUrl=null}state.resultBlob=null;preview.removeAttribute("src");preview.hidden=true;state.beauty=null;state.zoom=1;setZoom(1);$("beautyScore").textContent="—";$("beautyLabel").textContent="Még nincs értékelés";$("beautyDetails").textContent="A kép színvilága, fényessége és a díszítés eloszlása alapján.";$("startCamera").disabled=false;$("startCamera").textContent="▣ Új mérés indítása";$("captureResult").disabled=true;$("captureResult").textContent="✦ Értékelés és kép rögzítése";$("shareResult").hidden=true;$("cameraStatus").textContent="KAMERA KÉSZ";$("sensorStatus").textContent="◉ Érzékelőre vár";$("cameraPlaceholder").hidden=false;startCamera()}
+function newMeasurement(){if(state.resultUrl){URL.revokeObjectURL(state.resultUrl);state.resultUrl=null}state.resultBlob=null;preview.removeAttribute("src");preview.hidden=true;state.beauty=null;state.zoom=1;setZoom(1);$("beautyScore").textContent="—";$("beautyLabel").textContent="Még nincs értékelés";$("beautyDetails").textContent="A kép színvilága, fényessége és a díszítés eloszlása alapján.";$("startCamera").disabled=false;$("startCamera").textContent="▣ Új mérés indítása";$("captureResult").disabled=true;$("captureResult").textContent="✦ Értékelés és kép rögzítése";$("shareResult").hidden=true;$("cameraStatus").textContent="KAMERA KÉSZ";$("sensorStatus").textContent="◉ Érzékelőre vár";$("cameraPlaceholder").hidden=false;$("treeGuide").hidden=false;startCamera()}
 $("startCamera").addEventListener("click",()=>{if(state.resultBlob)newMeasurement();else startCamera()});$("captureResult").addEventListener("click",capture);$("shareResult").addEventListener("click",shareResult);
 $("flipCamera").addEventListener("click",async()=>{state.facing=state.facing==="environment"?"user":"environment";if(state.stream)await startCamera()});
 window.addEventListener("beforeunload",stopCamera);stage.addEventListener("pointerdown",pointerDown);stage.addEventListener("pointermove",pointerMove);stage.addEventListener("pointerup",pointerUp);stage.addEventListener("pointercancel",pointerUp);
