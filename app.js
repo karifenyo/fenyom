@@ -121,16 +121,16 @@ function rateDecoration(){
  const reasons=[];reasons.push(cr>.12?"változatos színek":"visszafogott színvilág");reasons.push(br>.1?"fényes részletek":"kevés világos dís");reasons.push(cov>.5?"kiegyensúlyozott képi eloszlás":"a színek egyenetlenül oszlanak el");
  state.beauty={score,reason:reasons.join(" · ")};$("beautyScore").textContent=score;$("beautyLabel").textContent=["Visszafogott","Egyszerű","Letisztult","Kedves","Hangulatos","Ünnepi","Látványos","Gazdagon díszített","Ragyogó","Mesés"][score-1];$("beautyDetails").textContent=state.beauty.reason;return state.beauty
 }
-async function drawShareImage(){
+async function drawShareImage(snapshot){
  const rect=stage.getBoundingClientRect(),photoW=1032,photoH=photoW*rect.height/rect.width,footerY=photoH+48,out=document.createElement("canvas");
  out.width=1080;out.height=Math.ceil(footerY+246+24);const g=out.getContext("2d");
  g.fillStyle="#08251d";g.fillRect(0,0,out.width,out.height);
  const photo={x:24,y:24,w:photoW,h:photoH};
  g.save();g.beginPath();g.roundRect(photo.x,photo.y,photo.w,photo.h,24);g.clip();g.fillStyle="#020b08";g.fillRect(photo.x,photo.y,photo.w,photo.h);
- const vw=video.videoWidth,vh=video.videoHeight,fit=Math.min(rect.width/vw,rect.height/vh),dw=vw*fit*state.zoom,dh=vh*fit*state.zoom;
+ const vw=snapshot.width,vh=snapshot.height,fit=Math.min(rect.width/vw,rect.height/vh),dw=vw*fit*state.zoom,dh=vh*fit*state.zoom;
  // Render the same contain + centered pinch zoom composition visible in the live preview.
  const sx=photoW/rect.width,sy=photoH/rect.height;
- g.drawImage(video,photo.x+(rect.width-dw)/2*sx,photo.y+(rect.height-dh)/2*sy,dw*sx,dh*sy);
+ g.drawImage(snapshot,photo.x+(rect.width-dw)/2*sx,photo.y+(rect.height-dh)/2*sy,dw*sx,dh*sy);
  g.restore();
  g.strokeStyle="#d8b967";g.lineWidth=3;g.beginPath();g.roundRect(photo.x,photo.y,photo.w,photo.h,24);g.stroke();
  g.fillStyle="#102f25";g.beginPath();g.roundRect(24,footerY,1032,246,22);g.fill();
@@ -140,19 +140,28 @@ async function drawShareImage(){
  g.textAlign="left";g.fillStyle="#f5edda";g.font="bold 30px system-ui";g.fillText("Dőlés: "+Math.abs(state.roll).toFixed(1)+"°",55,footerY+167);
  g.fillStyle="#c7d5c9";g.font="24px system-ui";g.fillText(state.roll<-.25?"Balra dől":state.roll>.25?"Jobbra dől":"Függőleges",380,footerY+167);
  g.fillStyle="#b6c8bc";g.font="19px system-ui";g.fillText(state.beauty?.reason??"Játékos, képalapú díszítésértékelés",55,footerY+211);
- return new Promise(resolve=>out.toBlob(blob=>{const crop=document.createElement("canvas");crop.width=photoW;crop.height=Math.ceil(photoH);const cg=crop.getContext("2d");cg.drawImage(out,photo.x,photo.y,photo.w,photo.h,0,0,crop.width,crop.height);crop.toBlob(previewBlob=>resolve({blob,previewBlob}),"image/png")},"image/png"))
+ return new Promise(resolve=>out.toBlob(blob=>{const crop=document.createElement("canvas");crop.width=photoW;crop.height=Math.ceil(photoH);const cg=crop.getContext("2d");cg.drawImage(out,photo.x,photo.y,photo.w,photo.h,0,0,crop.width,crop.height);crop.toBlob(previewBlob=>resolve({blob,previewBlob}),"image/jpeg",.88)},"image/jpeg",.9))
 }
 async function capture(){
  if(!video.classList.contains("active")||video.readyState<2){toast("Előbb indítsd el a kamerát.");return}
- try{const treeCheck=detectChristmasTree();if(!state.treeDetected||!treeCheck.ok){$("beautyScore").textContent="—";$("beautyLabel").textContent="Nem sikerült felismerni a karácsonyfát";$("beautyDetails").textContent=treeCheck.reason+" Igazítsd a fát a kép közepére, és próbáld újra.";toast("Karácsonyfa nem azonosítható biztosan. Kérlek, a fáról készíts képet.");return}rateDecoration();const result=await drawShareImage();if(!result?.blob||!result?.previewBlob){toast("A kép nem készíthető el.");return}
+ const captureButton=$("captureResult");
+ if(captureButton.disabled)return;
+ captureButton.disabled=true;captureButton.textContent="Kép készítése…";
+ try{
+  const treeCheck=detectChristmasTree();
+  if(!state.treeDetected||!treeCheck.ok){$("beautyScore").textContent="—";$("beautyLabel").textContent="Nem sikerült felismerni a karácsonyfát";$("beautyDetails").textContent=treeCheck.reason+" Igazítsd a fát a kép közepére, és próbáld újra.";toast("Karácsonyfa nem azonosítható biztosan. Kérlek, a fáról készíts képet.");captureButton.disabled=false;captureButton.textContent="✦ Értékelés és kép rögzítése";return}
+  // Freeze the exact camera frame synchronously at the tap, before logo loading or image encoding.
+  const snapshot=document.createElement("canvas");snapshot.width=video.videoWidth;snapshot.height=video.videoHeight;
+  snapshot.getContext("2d").drawImage(video,0,0,snapshot.width,snapshot.height);
+  rateDecoration();const result=await drawShareImage(snapshot);if(!result?.blob||!result?.previewBlob){toast("A kép nem készíthető el.");captureButton.disabled=false;captureButton.textContent="✦ Értékelés és kép rögzítése";return}
  state.resultBlob=result.blob;if(state.resultUrl)URL.revokeObjectURL(state.resultUrl);state.resultUrl=URL.createObjectURL(result.previewBlob);
  preview.src=state.resultUrl;preview.hidden=false;video.classList.remove("active");stopCamera();$("treeGuide").hidden=true;
  $("cameraPlaceholder").hidden=true;$("cameraStatus").textContent="ÉRTÉKELÉS ELKÉSZÜLT";$("sensorStatus").textContent="◉ KAMERA KIKAPCSOLVA";$("startCamera").disabled=false;$("startCamera").textContent="↻ Kamera újraindítása";
  $("cameraHint").textContent="Elkészült a megosztható eredménykép";$("captureResult").disabled=true;$("captureResult").textContent="✓ Értékelés elkészült";$("shareResult").hidden=false;
  window.removeEventListener("deviceorientation",orientation,true);state.sensor=false;
- }catch(e){toast("A rögzítés nem sikerült: "+e.message)}
+ }catch(e){captureButton.disabled=false;captureButton.textContent="✦ Értékelés és kép rögzítése";toast("A rögzítés nem sikerült: "+e.message)}
 }
-async function shareResult(){if(!state.resultBlob)return;const file=new File([state.resultBlob],"fenyom-eredmeny.png",{type:"image/png"});try{if(navigator.canShare?.({files:[file]}))await navigator.share({files:[file],title:"Fenyőm – karácsonyfa értékelés",text:"A mi karácsonyfánk Fenyőm értékelése."});else{const a=document.createElement("a");a.href=state.resultUrl;a.download=file.name;a.click();toast("Az eredménykép letöltése elindult.")}}catch(e){if(e.name!=="AbortError")toast("A megosztás nem sikerült: "+e.message)}}
+async function shareResult(){if(!state.resultBlob)return;const file=new File([state.resultBlob],"fenyom-eredmeny.jpg",{type:"image/jpeg"});try{if(navigator.canShare?.({files:[file]}))await navigator.share({files:[file],title:"Fenyőm – karácsonyfa értékelés",text:"A mi karácsonyfánk Fenyőm értékelése."});else{const a=document.createElement("a");a.href=state.resultUrl;a.download=file.name;a.click();toast("Az eredménykép letöltése elindult.")}}catch(e){if(e.name!=="AbortError")toast("A megosztás nem sikerült: "+e.message)}}
 function newMeasurement(){if(state.resultUrl){URL.revokeObjectURL(state.resultUrl);state.resultUrl=null}state.resultBlob=null;preview.removeAttribute("src");preview.hidden=true;state.beauty=null;state.zoom=1;setZoom(1);$("beautyScore").textContent="—";$("beautyLabel").textContent="Még nincs értékelés";$("beautyDetails").textContent="A kép színvilága, fényessége és a díszítés eloszlása alapján.";$("startCamera").disabled=false;$("startCamera").textContent="▣ Új mérés indítása";$("captureResult").disabled=true;$("captureResult").textContent="✦ Értékelés és kép rögzítése";$("shareResult").hidden=true;$("cameraStatus").textContent="KAMERA KÉSZ";$("sensorStatus").textContent="◉ Érzékelőre vár";$("cameraPlaceholder").hidden=false;$("treeGuide").hidden=false;startCamera()}
 $("startCamera").addEventListener("click",()=>{if(state.resultBlob)newMeasurement();else startCamera()});$("captureResult").addEventListener("click",capture);$("shareResult").addEventListener("click",shareResult);
 $("flipCamera").addEventListener("click",async()=>{state.facing=state.facing==="environment"?"user":"environment";if(state.stream)await startCamera()});
