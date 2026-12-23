@@ -112,7 +112,7 @@ function updateTreeGuide(result){
 function startTreeDetection(){
  $("treeGuide").hidden=false;clearInterval(state.detectTimer);state.detectVotes=[];state.treeDetected=false;state.treeBox=null;state.detectMisses=0;state.trackMisses=0;
  updateTreeGuide({ok:false});
- state.detectTimer=setInterval(()=>{if(video.readyState>=2&&video.classList.contains("active"))updateTreeGuide(detectChristmasTree())},80);
+ state.detectTimer=setInterval(()=>{if(video.readyState>=2&&video.classList.contains("active"))updateTreeGuide(detectChristmasTree())},220);
 }
 
 function rateDecoration(){
@@ -199,7 +199,7 @@ async function drawShareImage(snapshot){
  g.fillStyle="rgba(255,244,226,.96)";g.font="14px system-ui";g.fillText(state.roll<-.25?"Balra dől":state.roll>.25?"Jobbra dől":"Függőleges",cx,panelY+273);
  g.fillStyle="rgba(230,239,229,.96)";g.font="bold 13px system-ui";
  const communityText=state.entryNumber?"Ez a "+state.entryNumber+". csodálatos fa!":"A közös számláló most nem érhető el.";
- g.fillText(communityText,cx,panelY+300);
+ if(state.entryNumber)g.fillText(communityText,cx,panelY+300);
  g.restore();
  // Richer festive gold frame: layered rails, engraved scrollwork, beadwork and ornaments.
  g.save();
@@ -262,11 +262,19 @@ async function capture(){
  try{
   const treeCheck=detectChristmasTree();
   if(!state.treeDetected||!treeCheck.ok){$("beautyScore").textContent="—";$("beautyLabel").textContent="Nem sikerült felismerni a karácsonyfát";$("beautyDetails").textContent=treeCheck.reason+" Igazítsd a fát a kép közepére, és próbáld újra.";toast("Karácsonyfa nem azonosítható biztosan. Kérlek, a fáról készíts képet.");captureButton.disabled=false;captureButton.textContent="✦ Értékelés és kép rögzítése";return}
-  // Freeze the exact camera frame synchronously at the tap, before logo loading or image encoding.
+  // Stop the frequent image-analysis loop immediately; it must not compete with image encoding on mobile.
+  if(state.detectTimer){clearInterval(state.detectTimer);state.detectTimer=null}
+  // Freeze the exact camera frame synchronously at the tap.
   const snapshot=document.createElement("canvas");
   const captureScale=Math.min(1,1280/video.videoWidth);snapshot.width=Math.round(video.videoWidth*captureScale);snapshot.height=Math.round(video.videoHeight*captureScale);
   snapshot.getContext("2d").drawImage(video,0,0,snapshot.width,snapshot.height);
-  rateDecoration();await registerCommunityEntry();const result=await drawShareImage(snapshot);if(!result?.blob||!result?.previewBlob){toast("A kép nem készíthető el.");captureButton.disabled=false;captureButton.textContent="✦ Értékelés és kép rögzítése";return}
+  rateDecoration();
+  // Show the frozen photo immediately instead of leaving the live camera visible while the result is composed.
+  preview.src=snapshot.toDataURL("image/jpeg",.88);preview.hidden=false;
+  video.pause();video.classList.remove("active");stopCamera();
+  $("cameraStatus").textContent="KÉP FELDOLGOZÁSA";
+  $("cameraHint").textContent="A rögzített kép kiértékelése folyamatban…";
+  const counterResult=await registerCommunityEntry();const result=await drawShareImage(snapshot);if(!result?.blob||!result?.previewBlob){toast("A kép nem készíthető el.");captureButton.disabled=false;captureButton.textContent="✦ Értékelés és kép rögzítése";return}
  state.resultBlob=result.blob;if(state.resultUrl)URL.revokeObjectURL(state.resultUrl);state.resultUrl=URL.createObjectURL(result.previewBlob);
  preview.src=state.resultUrl;preview.hidden=false;video.classList.remove("active");stopCamera();$("treeGuide").hidden=true;
  $("cameraPlaceholder").hidden=true;$("cameraStatus").textContent="ÉRTÉKELÉS ELKÉSZÜLT";$("sensorStatus").textContent="◉ KAMERA KIKAPCSOLVA";$("startCamera").disabled=false;$("startCamera").textContent="↻ Kamera újraindítása";
