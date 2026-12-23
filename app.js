@@ -145,7 +145,7 @@ async function registerCommunityEntry(){
   if(!Number.isInteger(data.number)||!Number.isInteger(data.total))throw new Error("Érvénytelen sorszám-válasz");
   state.entryNumber=data.number;state.entryTotal=data.total;
   const badge=$("communityNumber");
-  if(badge){badge.hidden=false;badge.textContent="🎄 Te vagy a "+data.number+". Fenyőm-nevező!"}
+  if(badge){badge.hidden=false;badge.textContent="🎄 Te vagy a "+data.number+".!"}
   return data;
  }catch(error){
   console.warn("Fenyőm közösségi sorszám nem érhető el:",error);
@@ -209,7 +209,7 @@ async function drawShareImage(snapshot){
  g.fillStyle="rgba(255,248,235,.96)";g.font="bold 15px system-ui";g.fillText("DŐLÉS",cx,panelY+219);
  g.fillStyle="rgba(233,207,139,.98)";g.font="bold 25px system-ui";g.fillText(Math.abs(state.roll).toFixed(1)+"°",cx,panelY+251);
  g.fillStyle="rgba(255,244,226,.96)";g.font="14px system-ui";g.fillText(state.roll<-.25?"Balra dől":state.roll>.25?"Jobbra dől":"Függőleges",cx,panelY+273);
- g.fillStyle="rgba(230,239,229,.96)";g.font="bold 13px system-ui";g.fillText(state.entryNumber?"NEVEZŐ #"+state.entryNumber:"Büszkén mutasd a fád!",cx,panelY+300);
+ g.fillStyle="rgba(230,239,229,.96)";g.font="bold 13px system-ui";g.fillText(state.entryNumber?"TE VAGY A "+state.entryNumber+".:"Büszkén mutasd a fád!",cx,panelY+300);
  g.restore();
  // Richer festive gold frame: layered rails, engraved scrollwork, beadwork and ornaments.
  g.save();
