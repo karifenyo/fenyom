@@ -1,3 +1,4 @@
-// Set this to the deployed Cloudflare Worker URL, e.g. https://fenyom-counter.<your-subdomain>.workers.dev
-// Leave empty until the API is deployed. The camera and image rating work without it.
-window.FENYOM_COUNTER_API = "";
+// Nyilvános, anonim közösségi kattintásszámláló.
+// A kulcs publikus: csak közelítő interakciószámot tárol, titkos adatot ne tegyél ide.
+window.FENYOM_COUNTER_API = "https://countapi.mileshilliard.com/api/v1";
+window.FENYOM_COUNTER_KEY = "fenyom_karifenyo_community_shares_2026_8c41d7a2";
