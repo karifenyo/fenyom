@@ -1,1 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 375 120" role="img" aria-labelledby="title desc"><title id="title">FenyőŐr</title><desc id="desc">FenyőŐr szólogó, karácsonyfát rejtő Ő-formával.</desc><defs><linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff3c4"/><stop offset=".52" stop-color="#e6c77b"/><stop offset="1" stop-color="#a9782b"/></linearGradient><linearGradient id="pine" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#39a36a"/><stop offset="1" stop-color="#075034"/></linearGradient></defs><g fill="#f7f1df" font-family="Georgia,'Times New Roman',serif" font-size="82" font-weight="700"><text x="2" y="88">Feny</text><text x="278" y="88">r</text></g><g transform="translate(220 57)"><ellipse cx="0" cy="12" rx="43" ry="38" fill="none" stroke="url(#gold)" stroke-width="8"/><ellipse cx="0" cy="12" rx="33" ry="28" fill="#0b2b21" stroke="#f5e6b2" stroke-width="1.5"/><path d="M0 -16 -18 7 -9 5 -24 22 -10 18 0 31 10 18 24 22 9 5 18 7Z" fill="url(#pine)" stroke="url(#gold)" stroke-width="2.2" stroke-linejoin="round"/><path d="M0 -10V28M0 -3 -12 12M0 -3 12 12" fill="none" stroke="#f8e9b5" stroke-width="1.8" stroke-linecap="round"/><path d="M-19 -34 0 -45 19 -34" fill="none" stroke="url(#gold)" stroke-width="2.5" stroke-linecap="round"/><g fill="url(#gold)" stroke="#fff4c9" stroke-width="1.5"><circle cx="-19" cy="-38" r="6.5"/><circle cx="19" cy="-38" r="6.5"/></g></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 375 120" role="img" aria-labelledby="title desc">
+<title id="title">FenyőŐr</title><desc id="desc">A FenyőŐr szólogóban a két ő betű összevont, karácsonyfát rejtő Ő-forma, két arany gömbékezettel.</desc>
+<defs>
+ <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff3c4"/><stop offset=".52" stop-color="#e6c77b"/><stop offset="1" stop-color="#a9782b"/></linearGradient>
+ <linearGradient id="pine" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#39a36a"/><stop offset="1" stop-color="#075034"/></linearGradient>
+ <filter id="soft"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<g fill="#f7f1df" font-family="Georgia,'Times New Roman',serif" font-size="82" font-weight="700">
+ <text x="2" y="88">Feny</text><text x="278" y="88">r</text>
+</g>
+<!-- A single, readable Ő-shaped ligature: the round letterform remains dominant. -->
+<g transform="translate(220 57)">
+ <ellipse cx="0" cy="12" rx="43" ry="38" fill="none" stroke="url(#gold)" stroke-width="8"/>
+ <ellipse cx="0" cy="12" rx="33" ry="28" fill="#0b2b21" stroke="#f5e6b2" stroke-width="1.5"/>
+ <!-- compact fir tree inside the O counter -->
+ <path d="M0 -16 -18 7 -9 5 -24 22 -10 18 0 31 10 18 24 22 9 5 18 7Z" fill="url(#pine)" stroke="url(#gold)" stroke-width="2.2" stroke-linejoin="round"/>
+ <path d="M0 -10V28M0 -3 -12 12M0 -3 12 12" fill="none" stroke="#f8e9b5" stroke-width="1.8" stroke-linecap="round"/>
+ <path d="M-19 -34 0 -45 19 -34" fill="none" stroke="url(#gold)" stroke-width="2.5" stroke-linecap="round"/>
+ <g fill="url(#gold)" stroke="#fff4c9" stroke-width="1.5" filter="url(#soft)"><circle cx="-19" cy="-38" r="6.5"/><circle cx="19" cy="-38" r="6.5"/></g>
+</g>
+</svg>
