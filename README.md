@@ -42,3 +42,7 @@ A kamera képe és az elemzés alapértelmezetten a böngészőben marad. A PNG 
 - A sorszámot az `api/worker.js` Cloudflare Worker + D1 szolgáltatás adja; a DB sémája `api/schema.sql`.
 - Telepítés után a `counter-config.js` fájlban a Worker publikus URL-jét kell megadni. Amíg ez nincs beállítva, az értékelés továbbra is működik, de sorszám nem jelenik meg.
 - A sorszám böngészőnként egyedi; másik böngésző/eszköz külön nevezőként jelenik meg. A localStorage törlése új sorszámot eredményezhet.
+
+
+## Backend telepítése
+A központi sorszámkiosztás Cloudflare Worker + D1 backenddel működik. A teljes telepítési útmutató: `api/DEPLOY.md`. A `wrangler.toml.example` fájlt másold `wrangler.toml` néven, és add meg a Cloudflare D1 adatbázis-azonosítóját. A Worker telepítése után állítsd be a publikus URL-t a `counter-config.js` fájlban.
