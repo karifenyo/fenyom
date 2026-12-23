@@ -179,31 +179,56 @@ async function drawShareImage(snapshot){
  g.fillStyle="rgba(255,244,226,.96)";g.font="14px system-ui";g.fillText(state.roll<-.25?"Balra dől":state.roll>.25?"Jobbra dől":"Függőleges",cx,panelY+273);
  g.fillStyle="rgba(230,239,229,.88)";g.font="12px system-ui";g.fillText("Büszkén mutasd a fád!",cx,panelY+300);
  g.restore();
- // Elegant festive gold ornament frame: double fine lines and restrained corner flourishes.
+ // Richer festive gold frame: layered rails, engraved scrollwork, beadwork and ornaments.
  g.save();
- const inset=12;
- g.shadowColor="rgba(246,205,111,.55)";g.shadowBlur=7;
- g.strokeStyle="rgba(224,183,91,.96)";g.lineWidth=3;
- g.beginPath();g.roundRect(3,3,photoW-6,photoH-6,24);g.stroke();
- g.shadowBlur=0;g.strokeStyle="rgba(255,230,164,.82)";g.lineWidth=1.2;
- g.beginPath();g.roundRect(inset,inset,photoW-inset*2,photoH-inset*2,19);g.stroke();
- // Delicate corner curls with tiny diamond ornaments.
+ const gold="#f4d58b",light="#fff0bd",deep="#a87327";
+ g.shadowColor="rgba(246,205,111,.62)";g.shadowBlur=9;
+ g.strokeStyle="rgba(224,183,91,.98)";g.lineWidth=4;
+ g.beginPath();g.roundRect(3,3,photoW-6,photoH-6,25);g.stroke();
+ g.shadowBlur=0;
+ g.strokeStyle="rgba(255,239,190,.94)";g.lineWidth=1.35;
+ g.beginPath();g.roundRect(10,10,photoW-20,photoH-20,21);g.stroke();
+ g.strokeStyle="rgba(193,143,54,.9)";g.lineWidth=1;
+ g.beginPath();g.roundRect(17,17,photoW-34,photoH-34,17);g.stroke();
+ // Fine beaded inner rail.
+ g.fillStyle=gold;
+ for(let x=34;x<photoW-30;x+=17){g.beginPath();g.arc(x,22,1.7,0,Math.PI*2);g.fill();g.beginPath();g.arc(x,photoH-22,1.7,0,Math.PI*2);g.fill()}
+ for(let y=39;y<photoH-34;y+=17){g.beginPath();g.arc(22,y,1.7,0,Math.PI*2);g.fill();g.beginPath();g.arc(photoW-22,y,1.7,0,Math.PI*2);g.fill()}
+ // Ornate mirrored corner scrolls with leaves and diamond settings.
  const corner=(x,y,sx,sy)=>{
-  g.save();g.translate(x,y);g.scale(sx,sy);g.strokeStyle="rgba(246,211,133,.98)";g.lineWidth=2.2;
-  g.beginPath();g.moveTo(0,48);g.bezierCurveTo(0,15,15,0,48,0);g.stroke();
-  g.beginPath();g.moveTo(10,31);g.quadraticCurveTo(18,18,31,10);g.stroke();
-  g.fillStyle="#f1d27f";g.beginPath();g.moveTo(25,4);g.lineTo(31,10);g.lineTo(25,16);g.lineTo(19,10);g.closePath();g.fill();
+  g.save();g.translate(x,y);g.scale(sx,sy);
+  g.lineCap="round";g.strokeStyle=gold;g.lineWidth=2.4;
+  g.beginPath();g.moveTo(0,66);g.bezierCurveTo(0,25,20,0,66,0);g.stroke();
+  g.beginPath();g.moveTo(9,48);g.bezierCurveTo(18,30,31,17,49,9);g.stroke();
+  g.beginPath();g.moveTo(17,55);g.bezierCurveTo(25,42,37,35,51,32);g.stroke();
+  g.beginPath();g.moveTo(34,17);g.bezierCurveTo(47,19,51,29,44,37);g.bezierCurveTo(38,42,31,36,35,31);g.stroke();
+  g.fillStyle="rgba(244,213,139,.95)";
+  const leaf=(x,y,angle)=>{g.save();g.translate(x,y);g.rotate(angle);g.beginPath();g.moveTo(0,0);g.quadraticCurveTo(13,-13,19,0);g.quadraticCurveTo(10,12,0,0);g.fill();g.restore()};
+  leaf(14,39,-.7);leaf(29,23,.5);leaf(45,12,-.2);leaf(39,48,.8);
+  g.fillStyle=light;g.strokeStyle=deep;g.lineWidth=1;
+  g.beginPath();g.moveTo(55,0);g.lineTo(62,7);g.lineTo(55,14);g.lineTo(48,7);g.closePath();g.fill();g.stroke();
   g.restore();
  };
  corner(19,19,1,1);corner(photoW-19,19,-1,1);corner(19,photoH-19,1,-1);corner(photoW-19,photoH-19,-1,-1);
- // Small centered star ornaments on the top and bottom rails.
- for(const x of [photoW*.5]){
-  for(const y of [9,photoH-9]){
-   g.fillStyle="rgba(246,211,133,.96)";g.beginPath();
-   for(let i=0;i<8;i++){const rr=i%2?3:7,ang=-Math.PI/2+i*Math.PI/4,px=x+Math.cos(ang)*rr,py=y+Math.sin(ang)*rr;i?g.lineTo(px,py):g.moveTo(px,py)}g.closePath();g.fill();
-  }
+ // Centerpiece medallions on each side.
+ const medallion=(x,y,rot=0)=>{
+  g.save();g.translate(x,y);g.rotate(rot);
+  g.fillStyle="rgba(9,34,25,.86)";g.strokeStyle=gold;g.lineWidth=1.8;
+  g.beginPath();g.arc(0,0,13,0,Math.PI*2);g.fill();g.stroke();
+  g.strokeStyle=light;g.lineWidth=1;
+  g.beginPath();g.arc(0,0,9,0,Math.PI*2);g.stroke();
+  g.fillStyle=gold;g.beginPath();for(let i=0;i<8;i++){const rr=i%2?3:7,a=-Math.PI/2+i*Math.PI/4,px=Math.cos(a)*rr,py=Math.sin(a)*rr;i?g.lineTo(px,py):g.moveTo(px,py)}g.closePath();g.fill();
+  g.restore();
+ };
+ medallion(photoW/2,11);medallion(photoW/2,photoH-11);medallion(11,photoH/2,Math.PI/2);medallion(photoW-11,photoH/2,Math.PI/2);
+ // Tiny hanging baubles tucked into the upper side rails.
+ for(const x of [photoW*.28,photoW*.72]){
+  g.strokeStyle=gold;g.lineWidth=1.4;g.beginPath();g.moveTo(x,18);g.lineTo(x,35);g.stroke();
+  g.fillStyle="rgba(9,34,25,.9)";g.strokeStyle=light;g.lineWidth=1.5;
+  g.beginPath();g.arc(x,42,6,0,Math.PI*2);g.fill();g.stroke();
+  g.fillStyle=gold;g.beginPath();g.arc(x-2,40,1.5,0,Math.PI*2);g.fill();
  }
- g.restore();
+ g.restore(); g.restore();
  return new Promise((resolve,reject)=>out.toBlob(blob=>blob?resolve({blob,previewBlob:blob}):reject(new Error("JPEG-kódolás sikertelen")),"image/jpeg",.78));
 }
 async function capture(){
