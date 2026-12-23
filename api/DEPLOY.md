@@ -38,10 +38,17 @@ Commit the change. Open `https://karifenyo.github.io/fenyom/` and perform a test
 ## 4. Verify
 
 - Open `<WORKER_URL>/health`: should return `{"ok":true,"service":"Fenyőm counter"}`.
-- Open `<WORKER_URL>/stats`: shows the number of registered browser IDs.
+- Open `<WORKER_URL>/stats`: shows the number of registered share-button clicks.
 - Repeat an evaluation in the same browser: it must return the same number.
 - Use another browser/device: it should receive a new number.
 
 ## Important behavior
 
 The number identifies a browser installation, not a verified person. Clearing site storage or using another browser/device can create another entry. This avoids fingerprinting and does not require login. The Worker does not receive camera images or contact details.
+
+
+## Share-click counter behavior
+
+The app reads the total from `/stats` when it creates a result image. The share button sends one `POST /share-click` per generated result. The button is locked after the first press; creating a new result resets that one-shot guard. This is an approximate interaction counter, not a count of unique trees or successful Facebook posts.
+
+The GitHub repository's `counter.md` is a human-readable description/baseline only. The live total is stored in the Cloudflare D1 `counter` table; the public browser never receives GitHub write credentials.
