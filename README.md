@@ -9,7 +9,7 @@ Kamera-központú, mobilra és asztali böngészőre optimalizált karácsonyfa-
 - Köríves, −15°…+15° skála és külön előre/hátra, balra/jobbra adatok.
 - Helyi képelemzésen alapuló 1–10 szépségpontszám, rövid indoklással.
 - Az értékelés gomb elkészíti az eredményképet, leállítja a kamerát, majd a rögzített kép veszi át a kameranézet helyét.
-- A fotó külön, nagy képfelületen marad; a kis logó, dőlésadat és szépségpontszám külön alsó sávban szerepel, így nem takarja a fát.
+- A fotó külön, nagy képfelületen marad; az arany Fenyőm wordmark és az áttetsző, karácsonyfa alakú értékelőpanel a kép jobb oldalán jelenik meg, a fotó fő témáját szabadon hagyva.
 - Külön megosztás/letöltés gomb.
 
 ## Használat
