@@ -1,6 +1,6 @@
 (()=>{"use strict";
 const $=id=>document.getElementById(id),video=$("camera"),stage=$("cameraStage"),preview=$("resultPreview");
-const state={stream:null,facing:"environment",sensor:false,roll:0,pitch:0,filteredRoll:null,filteredPitch:null,lastAt:0,beauty:null,timer:null,zoom:1,pointers:new Map(),pinchStart:0,pinchZoom:1,resultBlob:null,resultUrl:null,detectTimer:null,detectVotes:[],treeBox:null,treeDetected:false};
+const state={stream:null,facing:"environment",sensor:false,roll:0,pitch:0,filteredRoll:null,filteredPitch:null,lastAt:0,beauty:null,timer:null,zoom:1,pointers:new Map(),pinchStart:0,pinchZoom:1,resultBlob:null,resultUrl:null,detectTimer:null,detectVotes:[],treeBox:null,treeDetected:false,detectMisses:0,trackMisses:0};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),wrap=v=>((v+180)%360+360)%360-180;
 function toast(s){const e=$("toast");e.textContent=s;e.classList.add("show");clearTimeout(state.timer);state.timer=setTimeout(()=>e.classList.remove("show"),2600)}
 function resize(){}
@@ -44,55 +44,72 @@ function orientation(e){
  $("sensorStatus").textContent="◉ DŐLÉSSZENZOR AKTÍV"
 }
 function detectChristmasTree(){
- // Fast row-profile detector: sample a small grid and look for a broadening triangular foliage silhouette.
+ // Full-frame acquisition, then local ROI tracking around the last reliable tree position.
  const W=96,H=128,c=document.createElement("canvas");c.width=W;c.height=H;
  const ctx=c.getContext("2d",{willReadFrequently:true}),sw=video.videoWidth,sh=video.videoHeight;
  if(!sw||!sh)return {ok:false,reason:"A kamerakép még nem olvasható.",box:null};
  const target=W/H,source=sw/sh;let cw=sw,ch=sh;if(source>target)cw=sh*target;else ch=sw/target;
  cw/=state.zoom;ch/=state.zoom;ctx.drawImage(video,(sw-cw)/2,(sh-ch)/2,cw,ch,0,0,W,H);
  const d=ctx.getImageData(0,0,W,H).data;
- let minX=W,maxX=0,minY=H,maxY=0,total=0;
- const rows=[];
+ let rx0=0,ry0=0,rx1=W,ry1=H;
+ const prev=state.treeBox;
+ if(prev&&state.trackMisses<3){
+  const px=prev.x*W,py=prev.y*H,pw=prev.w*W,ph=prev.h*H;
+  const padX=Math.max(12,pw*.55),padY=Math.max(12,ph*.28);
+  rx0=Math.max(0,Math.floor(px-padX));rx1=Math.min(W,Math.ceil(px+pw+padX));
+  ry0=Math.max(0,Math.floor(py-padY));ry1=Math.min(H,Math.ceil(py+ph+padY));
+ }
+ const rows=[];let minX=W,maxX=0,minY=H,maxY=0,total=0;
  for(let band=0;band<12;band++){
-  const y0=Math.floor(band*H/12),y1=Math.floor((band+1)*H/12);
-  let lo=W,hi=-1,count=0,sx=0,sy=0;
-  for(let y=y0;y<y1;y+=2)for(let x=0;x<W;x+=2){
+  const y0=ry0+Math.floor(band*(ry1-ry0)/12),y1=ry0+Math.floor((band+1)*(ry1-ry0)/12);
+  let lo=W,hi=-1,count=0,sx=0;
+  for(let y=y0;y<y1;y+=2)for(let x=rx0;x<rx1;x+=2){
    const i=(y*W+x)*4,R=d[i],G=d[i+1],B=d[i+2];
    if((G>R*1.02&&G>B*1.02&&G>24)||(G>R*.94&&G>B*1.10&&G<145&&R<125&&B<135)){
-    count++;sx+=x;sy+=y;lo=Math.min(lo,x);hi=Math.max(hi,x);
+    count++;sx+=x;lo=Math.min(lo,x);hi=Math.max(hi,x);
    }
   }
-  rows.push({lo,hi,count,cx:count?sx/count:null,cy:count?sy/count:null});
+  rows.push({lo,hi,count,cx:count?sx/count:null,y0,y1});
   if(count>=4){minX=Math.min(minX,lo);maxX=Math.max(maxX,hi);minY=Math.min(minY,y0);maxY=Math.max(maxY,y1-1);total+=count}
  }
  const valid=rows.filter(r=>r.count>=4),top=rows.slice(0,4).filter(r=>r.count>=4),bottom=rows.slice(8).filter(r=>r.count>=4);
- if(valid.length<8||top.length<2||bottom.length<2)return {ok:false,reason:"Még nem látszik elég jól a fenyőfa alakja.",box:null};
+ if(valid.length<8||top.length<2||bottom.length<2)return {ok:false,reason:"Fenyőfa alakzat keresése.",box:null};
  const avg=a=>a.reduce((n,r)=>n+(r.hi-r.lo+1),0)/a.length;
  const topW=avg(top),bottomW=avg(bottom),allW=maxX-minX+1,bh=maxY-minY+1;
  const centers=valid.map(r=>r.cx),drift=Math.max(...centers)-Math.min(...centers);
- let drops=0,prev=0;for(const r of rows){if(r.count<4)continue;const width=r.hi-r.lo+1;if(prev&&width<prev*.55)drops++;prev=width}
- const taper=bottomW>topW*1.12&&topW<allW*.82;
- const centered=Math.abs((minX+maxX)/2-W/2)<W*.43&&drift<W*.48;
- if(!taper||!centered||drops>4||bh<48||allW<16||bh/allW<.8||bh/allW>5.5||total<35)return {ok:false,reason:"Fenyőfa alakzat keresése.",box:null};
+ let drops=0,prevWidth=0;for(const r of rows){if(r.count<4)continue;const width=r.hi-r.lo+1;if(prevWidth&&width<prevWidth*.55)drops++;prevWidth=width}
+ const taper=bottomW>topW*1.10&&topW<allW*.86;
+ const centered=Math.abs((minX+maxX)/2-(rx0+rx1)/2)<(rx1-rx0)*.48&&drift<(rx1-rx0)*.58;
+ if(!taper||!centered||drops>4||bh<Math.max(34,(ry1-ry0)*.35)||allW<12||bh/allW<.65||bh/allW>6||total<25)return {ok:false,reason:"Fenyőfa alakzat keresése.",box:null};
  const box={x:Math.max(0,minX/W-.025),y:Math.max(0,minY/H-.025),w:Math.min(1,(maxX-minX+1)/W+.05),h:Math.min(1,(maxY-minY+1)/H+.05)};
- return {ok:true,confidence:.7,box,reason:"Fenyőfa alakzat felismerve."};
+ return {ok:true,confidence:.72,box,reason:"Fenyőfa alakzat felismerve."};
 }
 function updateTreeGuide(result){
  const guide=$("treeGuide"),label=$("treeGuideLabel");if(!guide)return;
  guide.hidden=false;
- if(result.ok){state.detectVotes.push(true);if(state.detectVotes.length>2)state.detectVotes.shift()}
- else {state.detectVotes.length=0}
- // Two consecutive positive frames confirm the tree; one negative frame removes green immediately.
- const stable=state.detectVotes.length>=1&&state.detectVotes.every(Boolean);
+ if(result.ok){
+  state.detectMisses=0;
+  state.detectVotes.push(true);if(state.detectVotes.length>2)state.detectVotes.shift();
+  const b=result.box;
+  if(state.treeBox){
+   const old=state.treeBox,k=.38;
+   state.treeBox={x:old.x+(b.x-old.x)*k,y:old.y+(b.y-old.y)*k,w:old.w+(b.w-old.w)*k,h:old.h+(b.h-old.h)*k};
+  }else state.treeBox={...b};
+ }else{
+  state.detectMisses=(state.detectMisses||0)+1;
+  state.detectVotes.length=0;
+  if(state.detectMisses>=2)state.treeBox=null;
+ }
+ const stable=!!state.treeBox&&state.detectMisses<2;
  state.treeDetected=stable;
- const b=result.box||null;
  guide.classList.toggle("detected",stable);guide.classList.toggle("searching",!stable);
  label.textContent=stable?"Fenyőfa felismerve":"Fenyőfa keresése…";
- if(stable&&b){guide.style.left=(b.x*100)+"%";guide.style.top=(b.y*100)+"%";guide.style.width=(b.w*100)+"%";guide.style.height=(b.h*100)+"%";state.treeBox=b}
- else {state.treeBox=null;guide.style.left="18%";guide.style.top="8%";guide.style.width="64%";guide.style.height="84%"}
+ const b=stable?state.treeBox:null;
+ if(b){guide.style.left=(b.x*100)+"%";guide.style.top=(b.y*100)+"%";guide.style.width=(b.w*100)+"%";guide.style.height=(b.h*100)+"%"}
+ else {guide.style.left="18%";guide.style.top="8%";guide.style.width="64%";guide.style.height="84%"}
 }
 function startTreeDetection(){
- $("treeGuide").hidden=false;clearInterval(state.detectTimer);state.detectVotes=[];state.treeDetected=false;state.treeBox=null;
+ $("treeGuide").hidden=false;clearInterval(state.detectTimer);state.detectVotes=[];state.treeDetected=false;state.treeBox=null;state.detectMisses=0;state.trackMisses=0;
  updateTreeGuide({ok:false});
  state.detectTimer=setInterval(()=>{if(video.readyState>=2&&video.classList.contains("active"))updateTreeGuide(detectChristmasTree())},80);
 }
