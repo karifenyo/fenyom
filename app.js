@@ -251,7 +251,51 @@ async function capture(){
  window.removeEventListener("deviceorientation",orientation,true);state.sensor=false;
  }catch(e){captureButton.disabled=false;captureButton.textContent="✦ Értékelés és kép rögzítése";toast("A rögzítés nem sikerült: "+e.message)}
 }
-function shareResult(){if(!state.resultBlob)return;const groupUrl="https://www.facebook.com/share/g/1EpkGKMq37/";const tab=window.open(groupUrl,"_blank","noopener");const a=document.createElement("a");a.href=state.resultUrl;a.download="fenyom-eredmeny.jpg";document.body.appendChild(a);a.click();a.remove();toast(tab?"A kép mentése elindult. A Fenyőm csoport megnyílt; töltsd fel oda a képet.":"A kép mentése elindult. Nyisd meg a Fenyőm csoportot, és töltsd fel a képet: "+groupUrl)}
+function fallbackShare(groupUrl,message){
+ // Explicit fallback: save the image locally, then take the user to the Fenyőm group.
+ const a=document.createElement("a");
+ a.href=state.resultUrl;
+ a.download="fenyom-eredmeny.jpg";
+ a.hidden=true;
+ document.body.appendChild(a);
+ a.click();
+ a.remove();
+ toast(message);
+ // Navigate in the same tab so popup blockers cannot silently prevent the group from opening.
+ window.location.assign(groupUrl);
+}
+function shareResult(){
+ if(!state.resultBlob)return;
+ const groupUrl="https://www.facebook.com/share/g/1EpkGKMq37/";
+ let file;
+ try{
+  file=new File([state.resultBlob],"fenyom-eredmeny.jpg",{type:"image/jpeg"});
+ }catch(e){
+  fallbackShare(groupUrl,"A közvetlen képtovábbítás nem támogatott. A kép mentése után megnyitjuk a Fenyőm csoportot.");
+  return;
+ }
+ const payload={
+  files:[file],
+  title:"Fenyőm – karácsonyfa értékelés",
+  text:"A mi karácsonyfánk Fenyőm értékelése.\nCsatlakozz a Fenyőm csoporthoz: "+groupUrl
+ };
+ // Web Share must be invoked synchronously from this button gesture.
+ if(typeof navigator.share!=="function"||typeof navigator.canShare!=="function"||!navigator.canShare({files:[file]})){
+  fallbackShare(groupUrl,"A telefon nem támogatja a közvetlen képfájl-megosztást. A kép mentése után megnyitjuk a Fenyőm csoportot.");
+  return;
+ }
+ try{
+  const sharing=navigator.share(payload);
+  sharing.then(()=>toast("A kép átadása sikerült. A közzétételt a Facebookon te hagyhatod jóvá."))
+   .catch(error=>{
+    if(error&&error.name==="AbortError")return;
+    fallbackShare(groupUrl,"A Facebookos képtovábbítás nem sikerült. A képet elmentjük, és megnyitjuk a Fenyőm csoportot.");
+   });
+ }catch(error){
+  if(error&&error.name==="AbortError")return;
+  fallbackShare(groupUrl,"A közvetlen megosztás nem indult el. A kép mentése után megnyitjuk a Fenyőm csoportot.");
+ }
+}
 function newMeasurement(){if(state.resultUrl){URL.revokeObjectURL(state.resultUrl);state.resultUrl=null}state.resultBlob=null;preview.removeAttribute("src");preview.hidden=true;state.beauty=null;state.zoom=1;setZoom(1);$("beautyScore").textContent="—";$("beautyLabel").textContent="Még nincs értékelés";$("beautyDetails").textContent="A kép színvilága, fényessége és a díszítés eloszlása alapján.";$("startCamera").disabled=false;$("startCamera").textContent="▣ Új mérés indítása";$("captureResult").disabled=true;$("captureResult").textContent="✦ Értékelés és kép rögzítése";$("shareResult").hidden=true;$("cameraStatus").textContent="KAMERA KÉSZ";$("sensorStatus").textContent="◉ Érzékelőre vár";$("cameraPlaceholder").hidden=false;$("treeGuide").hidden=false;startCamera()}
 $("startCamera").addEventListener("click",()=>{if(state.resultBlob)newMeasurement();else startCamera()});$("captureResult").addEventListener("click",capture);$("shareResult").addEventListener("click",shareResult);
 $("flipCamera").addEventListener("click",async()=>{state.facing=state.facing==="environment"?"user":"environment";if(state.stream)await startCamera()});
