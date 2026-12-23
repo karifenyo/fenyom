@@ -1,4 +1,4 @@
-# FenyőŐr – kézi elfogadási teszt
+# Fenyőm – kézi elfogadási teszt
 
 ## Mobilböngésző
 - [ ] HTTPS-en megnyílik az oldal, nincs vízszintes görgetés.
