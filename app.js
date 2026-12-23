@@ -40,21 +40,22 @@ function orientation(e){
  state.filteredRoll=state.filteredRoll===null?rawRoll:state.filteredRoll+wrap(rawRoll-state.filteredRoll)*alpha;
  state.filteredPitch=state.filteredPitch===null?rawPitch:state.filteredPitch+(rawPitch-state.filteredPitch)*alpha;
  state.roll=Math.abs(state.filteredRoll)<.2?0:state.filteredRoll;state.pitch=Math.abs(state.filteredPitch)<.2?0:state.filteredPitch;
- updateGauge(state.roll);$("horizontalValue").textContent=(state.roll<0?"Balra ":"Jobbra ")+Math.abs(state.roll).toFixed(1)+"°";$("verticalValue").textContent=(state.pitch<0?"Előre ":"Hátra ")+Math.abs(state.pitch).toFixed(1)+"°";
+ updateGauge(state.roll);$("horizontalValue").textContent=(state.roll<0?"Balra ":"Jobbra ")+Math.abs(state.roll).toFixed(1)+"°";
  $("sensorStatus").textContent="◉ DŐLÉSSZENZOR AKTÍV"
 }
 function detectChristmasTree(){
  const W=240,H=300,c=document.createElement("canvas");c.width=W;c.height=H;
  const ctx=c.getContext("2d",{willReadFrequently:true}),sw=video.videoWidth,sh=video.videoHeight;
- if(!sw||!sh)return {ok:false,reason:"A kamerakép még nem olvasható."};
+ if(!sw||!sh)return {ok:false,reason:"A kamerakép még nem olvasható.",box:null};
  const target=W/H,source=sw/sh;let cw=sw,ch=sh;if(source>target)cw=sh*target;else ch=sw/target;
  cw/=state.zoom;ch/=state.zoom;ctx.drawImage(video,(sw-cw)/2,(sh-ch)/2,cw,ch,0,0,W,H);
  const d=ctx.getImageData(0,0,W,H).data,mask=new Uint8Array(W*H),expanded=new Uint8Array(W*H);
  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
   const i=(y*W+x)*4,R=d[i],G=d[i+1],B=d[i+2];
-  const foliage=(G>R*1.04&&G>B*1.02&&G>28)||(G>R*.94&&G>B*1.12&&G<145&&R<105&&B<115);
+  const foliage=(G>R*1.08&&G>B*1.04&&G>34)||(G>R*.98&&G>B*1.16&&G<150&&R<112&&B<125);
   if(foliage)mask[y*W+x]=1;
  }
+ // Close tiny gaps between nearby needles/branches, without merging distant objects.
  for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){
   let hit=0;for(let yy=-1;yy<=1&&!hit;yy++)for(let xx=-1;xx<=1;xx++)if(mask[(y+yy)*W+x+xx]){hit=1;break}
   if(hit)expanded[y*W+x]=1;
@@ -63,31 +64,38 @@ function detectChristmasTree(){
  for(let p=0;p<W*H;p++){
   if(!expanded[p]||seen[p])continue;
   let head=0,tail=0;queue[tail++]=p;seen[p]=1;
-  let minX=W,maxX=0,minY=H,maxY=0,area=0;
+  let minX=W,maxX=0,minY=H,maxY=0,area=0,sumX=0;
   while(head<tail){
-   const q=queue[head++],x=q%W,y=(q/W)|0;area++;
-   minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);
+   const q=queue[head++],x=q%W,y=(q/W)|0;area++;sumX+=x;
+   if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y;
    for(let yy=-1;yy<=1;yy++)for(let xx=-1;xx<=1;xx++){
     if(!xx&&!yy)continue;const nx=x+xx,ny=y+yy;if(nx<0||nx>=W||ny<0||ny>=H)continue;
     const np=ny*W+nx;if(expanded[np]&&!seen[np]){seen[np]=1;queue[tail++]=np}
    }
   }
-  const bw=maxX-minX+1,bh=maxY-minY+1;if(area<90||bh<78||bw<22)continue;
-  const rowWidths=[];
-  for(let band=0;band<10;band++){
-   const y0=minY+Math.floor(bh*band/10),y1=minY+Math.floor(bh*(band+1)/10);let lo=W,hi=0,n=0;
-   for(let y=y0;y<y1;y++)for(let x=minX;x<=maxX;x++)if(expanded[y*W+x]){lo=Math.min(lo,x);hi=Math.max(hi,x);n++}
-   rowWidths.push(n>2?hi-lo+1:0);
+  const bw=maxX-minX+1,bh=maxY-minY+1;
+  if(area<350||bh<90||bw<35||bh/bw<1.0||bh/bw>3.8||bw>W*.78)continue;
+  const widths=[],centers=[];
+  for(let band=0;band<12;band++){
+   const y0=minY+Math.floor(bh*band/12),y1=minY+Math.floor(bh*(band+1)/12);
+   let lo=W,hi=-1,n=0,sx=0;
+   for(let y=y0;y<y1;y++)for(let x=minX;x<=maxX;x++)if(expanded[y*W+x]){lo=Math.min(lo,x);hi=Math.max(hi,x);n++;sx+=x}
+   widths.push(n>=3?hi-lo+1:0);centers.push(n>=3?sx/n:null);
   }
-  const mean=v=>v.length?v.reduce((s,n)=>s+n,0)/v.length:0;
-  const top=mean(rowWidths.slice(0,3).filter(Boolean)),bottom=mean(rowWidths.slice(7).filter(Boolean));
-  const taper=bottom>top*1.12,active=rowWidths.filter(Boolean).length,aspect=bh/bw;
-  const score=Math.min(bh/H,.75)*.35+(active/10)*.25+(taper?.25:0)+Math.min(area/(W*H*.12),1)*.15;
-  if(!best||score>best.score)best={score,box:{x:minX/W,y:minY/H,w:bw/W,h:bh/H},taper,active,aspect,area};
+  const valid=widths.filter(v=>v>0),top=widths.slice(0,3).filter(v=>v>0),bottom=widths.slice(9).filter(v=>v>0);
+  if(valid.length<9||top.length<2||bottom.length<2)continue;
+  const avg=a=>a.reduce((x,y)=>x+y,0)/a.length;
+  const topW=avg(top),bottomW=avg(bottom),centerDrift=Math.max(...centers.filter(v=>v!==null))-Math.min(...centers.filter(v=>v!==null));
+  let violations=0;for(let k=1;k<widths.length;k++)if(widths[k]&&widths[k-1]&&widths[k]<widths[k-1]*.72)violations++;
+  const taper=bottomW>topW*1.48&&topW<bw*.48;
+  const centered=Math.abs((minX+maxX)/2-W/2)<W*.30&&centerDrift<W*.22;
+  const silhouette=area/(bw*bh);
+  const score=Math.min(bh/H,1)*.25+(valid.length/12)*.2+Math.min(bottomW/Math.max(topW,1)/2.2,1)*.3+Math.max(0,1-centerDrift/W/.22)*.15+Math.min(silhouette/.42,1)*.1;
+  if(!taper||!centered||violations>3||silhouette<.16||score<.66)continue;
+  if(!best||score>best.score)best={score,box:{x:minX/W,y:minY/H,w:bw/W,h:bh/H},area};
  }
- if(!best)return {ok:false,reason:"Még nem találtam összefüggő fenyőlombot.",box:null};
- const ok=best.active>=6&&best.aspect>=.85&&best.aspect<=4.2&&best.taper&&best.area>=180&&best.score>=.48;
- return {ok,confidence:best.score,box:best.box,reason:ok?"Fenyőfa alakzat felismerve.":"A talált zöld alakzat nem elég fenyőfa-szerű."};
+ if(!best)return {ok:false,reason:"Nem találtam kellően egyértelmű, felfelé keskenyedő fenyőfa-sziluettet.",box:null};
+ return {ok:true,confidence:best.score,box:best.box,reason:"Fenyőfa alakzat felismerve."};
 }
 function updateTreeGuide(result){
  const guide=$("treeGuide"),label=$("treeGuideLabel");if(!guide)return;
@@ -100,13 +108,13 @@ function updateTreeGuide(result){
  const b=result.box||null;
  guide.classList.toggle("detected",stable);guide.classList.toggle("searching",!stable);
  label.textContent=stable?"Fenyőfa felismerve":b?"Faalak ellenőrzése…":"Fenyőfa keresése…";
- if(b){guide.style.left=(b.x*100)+"%";guide.style.top=(b.y*100)+"%";guide.style.width=(b.w*100)+"%";guide.style.height=(b.h*100)+"%";state.treeBox=b}
+ if(stable&&b){guide.style.left=(b.x*100)+"%";guide.style.top=(b.y*100)+"%";guide.style.width=(b.w*100)+"%";guide.style.height=(b.h*100)+"%";state.treeBox=b}
  else {state.treeBox=null;guide.style.left="18%";guide.style.top="8%";guide.style.width="64%";guide.style.height="84%"}
 }
 function startTreeDetection(){
  $("treeGuide").hidden=false;clearInterval(state.detectTimer);state.detectVotes=[];state.treeDetected=false;state.treeBox=null;
  updateTreeGuide({ok:false});
- state.detectTimer=setInterval(()=>{if(video.readyState>=2&&video.classList.contains("active"))updateTreeGuide(detectChristmasTree())},120);
+ state.detectTimer=setInterval(()=>{if(video.readyState>=2&&video.classList.contains("active"))updateTreeGuide(detectChristmasTree())},100);
 }
 
 function rateDecoration(){
@@ -139,7 +147,7 @@ async function drawShareImage(){
 }
 async function capture(){
  if(!video.classList.contains("active")||video.readyState<2){toast("Előbb indítsd el a kamerát.");return}
- try{const treeCheck=state.treeDetected?{ok:true}:detectChristmasTree();if(!treeCheck.ok){$("beautyScore").textContent="—";$("beautyLabel").textContent="Nem sikerült felismerni a karácsonyfát";$("beautyDetails").textContent=treeCheck.reason+" Igazítsd a fát a kép közepére, és próbáld újra.";toast("Karácsonyfa nem azonosítható biztosan. Kérlek, a fáról készíts képet.");return}rateDecoration();const result=await drawShareImage();if(!result?.blob||!result?.previewBlob){toast("A kép nem készíthető el.");return}
+ try{const treeCheck=detectChristmasTree();if(!treeCheck.ok){$("beautyScore").textContent="—";$("beautyLabel").textContent="Nem sikerült felismerni a karácsonyfát";$("beautyDetails").textContent=treeCheck.reason+" Igazítsd a fát a kép közepére, és próbáld újra.";toast("Karácsonyfa nem azonosítható biztosan. Kérlek, a fáról készíts képet.");return}rateDecoration();const result=await drawShareImage();if(!result?.blob||!result?.previewBlob){toast("A kép nem készíthető el.");return}
  state.resultBlob=result.blob;if(state.resultUrl)URL.revokeObjectURL(state.resultUrl);state.resultUrl=URL.createObjectURL(result.previewBlob);
  preview.src=state.resultUrl;preview.hidden=false;video.classList.remove("active");stopCamera();$("treeGuide").hidden=true;
  $("cameraPlaceholder").hidden=true;$("cameraStatus").textContent="ÉRTÉKELÉS ELKÉSZÜLT";$("sensorStatus").textContent="◉ KAMERA KIKAPCSOLVA";$("startCamera").disabled=false;$("startCamera").textContent="↻ Kamera újraindítása";
