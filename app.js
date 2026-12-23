@@ -107,7 +107,7 @@ function updateTreeGuide(result){
  state.treeDetected=stable;
  const b=result.box||null;
  guide.classList.toggle("detected",stable);guide.classList.toggle("searching",!stable);
- label.textContent=stable?"Fenyőfa felismerve":b?"Faalak ellenőrzése…":"Fenyőfa keresése…";
+ label.textContent=stable?"Fenyőfa felismerve":"Fenyőfa keresése…";
  if(stable&&b){guide.style.left=(b.x*100)+"%";guide.style.top=(b.y*100)+"%";guide.style.width=(b.w*100)+"%";guide.style.height=(b.h*100)+"%";state.treeBox=b}
  else {state.treeBox=null;guide.style.left="18%";guide.style.top="8%";guide.style.width="64%";guide.style.height="84%"}
 }
@@ -147,7 +147,7 @@ async function drawShareImage(){
 }
 async function capture(){
  if(!video.classList.contains("active")||video.readyState<2){toast("Előbb indítsd el a kamerát.");return}
- try{const treeCheck=detectChristmasTree();if(!treeCheck.ok){$("beautyScore").textContent="—";$("beautyLabel").textContent="Nem sikerült felismerni a karácsonyfát";$("beautyDetails").textContent=treeCheck.reason+" Igazítsd a fát a kép közepére, és próbáld újra.";toast("Karácsonyfa nem azonosítható biztosan. Kérlek, a fáról készíts képet.");return}rateDecoration();const result=await drawShareImage();if(!result?.blob||!result?.previewBlob){toast("A kép nem készíthető el.");return}
+ try{const treeCheck=detectChristmasTree();if(!state.treeDetected||!treeCheck.ok){$("beautyScore").textContent="—";$("beautyLabel").textContent="Nem sikerült felismerni a karácsonyfát";$("beautyDetails").textContent=treeCheck.reason+" Igazítsd a fát a kép közepére, és próbáld újra.";toast("Karácsonyfa nem azonosítható biztosan. Kérlek, a fáról készíts képet.");return}rateDecoration();const result=await drawShareImage();if(!result?.blob||!result?.previewBlob){toast("A kép nem készíthető el.");return}
  state.resultBlob=result.blob;if(state.resultUrl)URL.revokeObjectURL(state.resultUrl);state.resultUrl=URL.createObjectURL(result.previewBlob);
  preview.src=state.resultUrl;preview.hidden=false;video.classList.remove("active");stopCamera();$("treeGuide").hidden=true;
  $("cameraPlaceholder").hidden=true;$("cameraStatus").textContent="ÉRTÉKELÉS ELKÉSZÜLT";$("sensorStatus").textContent="◉ KAMERA KIKAPCSOLVA";$("startCamera").disabled=false;$("startCamera").textContent="↻ Kamera újraindítása";
