@@ -133,18 +133,39 @@ async function drawShareImage(snapshot){
  g.restore();
  // Gold wordmark only: no old illustrated badge and no footer strip.
  if(shareLogo.complete&&shareLogo.naturalWidth){g.save();g.shadowColor="#e9c66c";g.shadowBlur=14;g.drawImage(shareLogo,32,28,210,68);g.restore()}
- // Compact translucent glass panel anchored to the right edge, away from the tree centre.
- const panelW=250,panelH=310,panelX=photoW-panelW-34,panelY=Math.round(photoH*.48);
- g.save();g.shadowColor="rgba(0,0,0,.32)";g.shadowBlur=24;
- g.fillStyle="rgba(4,25,19,.68)";g.beginPath();g.roundRect(panelX,panelY,panelW,panelH,26);g.fill();
- g.shadowBlur=0;g.strokeStyle="rgba(232,198,111,.72)";g.lineWidth=2;g.stroke();
- g.fillStyle="#f1d27f";g.font="bold 56px system-ui";g.textAlign="center";
- g.fillText((state.beauty?.score??"—")+"/10",panelX+panelW/2,panelY+78);
- g.strokeStyle="rgba(255,255,255,.22)";g.lineWidth=1;g.beginPath();g.moveTo(panelX+28,panelY+105);g.lineTo(panelX+panelW-28,panelY+105);g.stroke();
- g.fillStyle="#f8f0dd";g.font="bold 23px system-ui";g.fillText("DŐLÉS",panelX+panelW/2,panelY+151);
- g.fillStyle="#e9cf8b";g.font="bold 34px system-ui";g.fillText(Math.abs(state.roll).toFixed(1)+"°",panelX+panelW/2,panelY+195);
- g.fillStyle="#f4ead5";g.font="20px system-ui";g.fillText(state.roll<-.25?"Balra dől":state.roll>.25?"Jobbra dől":"Függőleges",panelX+panelW/2,panelY+232);
- g.fillStyle="#d4dfd5";g.font="17px system-ui";g.fillText("Fenyőm értékelés",panelX+panelW/2,panelY+276);
+ // Karácsonyfa alakú, áttetsző értékelőpanel a fotó jobb szélén.
+ // A szélesedő ágak mögött marad hely a jól olvasható adatoknak.
+ const panelW=284,panelH=390,panelX=photoW-panelW-24,panelY=Math.round(photoH*.43);
+ const cx=panelX+panelW/2;
+ const treePath=()=>{
+  g.beginPath();
+  g.moveTo(cx,panelY+8);
+  g.lineTo(cx+31,panelY+65);g.lineTo(cx+17,panelY+65);
+  g.lineTo(cx+61,panelY+132);g.lineTo(cx+40,panelY+132);
+  g.lineTo(cx+91,panelY+205);g.lineTo(cx+65,panelY+205);
+  g.lineTo(cx+119,panelY+278);g.lineTo(cx+82,panelY+278);
+  g.lineTo(cx+82,panelY+326);g.lineTo(cx-82,panelY+326);
+  g.lineTo(cx-82,panelY+278);g.lineTo(cx-119,panelY+278);
+  g.lineTo(cx-65,panelY+205);g.lineTo(cx-91,panelY+205);
+  g.lineTo(cx-40,panelY+132);g.lineTo(cx-61,panelY+132);
+  g.lineTo(cx-17,panelY+65);g.lineTo(cx-31,panelY+65);
+  g.closePath();
+ };
+ g.save();g.shadowColor="rgba(0,0,0,.42)";g.shadowBlur=24;
+ g.fillStyle="rgba(4,29,21,.78)";treePath();g.fill();
+ g.shadowBlur=0;g.strokeStyle="rgba(235,199,111,.88)";g.lineWidth=2.5;treePath();g.stroke();
+ // Small gold star crowns the tree-shaped glass panel.
+ g.save();g.translate(cx,panelY+24);g.fillStyle="#f4d47e";g.shadowColor="#f4d47e";g.shadowBlur=12;
+ g.beginPath();for(let i=0;i<10;i++){const r=i%2?7:15,ang=-Math.PI/2+i*Math.PI/5;const px=Math.cos(ang)*r,py=Math.sin(ang)*r;i?g.lineTo(px,py):g.moveTo(px,py)}g.closePath();g.fill();g.restore();
+ g.textAlign="center";g.fillStyle="#f5e4b7";g.font="bold 17px system-ui";
+ g.fillText("FENYŐM ÉRTÉKELÉSE",cx,panelY+112);
+ g.fillStyle="#f1d27f";g.font="bold 55px system-ui";
+ g.fillText((state.beauty?.score??"—")+"/10",cx,panelY+177);
+ g.strokeStyle="rgba(255,255,255,.28)";g.lineWidth=1;g.beginPath();g.moveTo(cx-66,panelY+198);g.lineTo(cx+66,panelY+198);g.stroke();
+ g.fillStyle="#f8f0dd";g.font="bold 19px system-ui";g.fillText("DŐLÉS",cx,panelY+235);
+ g.fillStyle="#e9cf8b";g.font="bold 31px system-ui";g.fillText(Math.abs(state.roll).toFixed(1)+"°",cx,panelY+275);
+ g.fillStyle="#f4ead5";g.font="17px system-ui";g.fillText(state.roll<-.25?"Balra dől":state.roll>.25?"Jobbra dől":"Függőleges",cx,panelY+303);
+ g.fillStyle="#d4dfd5";g.font="14px system-ui";g.fillText("Büszkén mutasd a fád!",cx,panelY+348);
  g.restore();
  // Thin warm frame only; the original photo remains the entire background.
  g.strokeStyle="rgba(225,193,111,.88)";g.lineWidth=3;g.beginPath();g.roundRect(2,2,photoW-4,photoH-4,22);g.stroke();
