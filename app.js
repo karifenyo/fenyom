@@ -127,7 +127,7 @@ async function registerCommunityEntry(){
  const endpoint=window.FENYOM_COUNTER_API;
  if(!endpoint)return null;
  try{
-  const response=await fetch(endpoint.replace(/\\/$/, "")+"/entry",{
+  const response=await fetch(endpoint.replace(/\/$/, "")+"/entry",{
    method:"POST",headers:{"Content-Type":"application/json"},body:"{}"
   });
   if(!response.ok)throw new Error("HTTP "+response.status);
