@@ -134,8 +134,11 @@ async function drawShareImage(snapshot){
  g.save();g.beginPath();g.rect(0,0,photoW,photoH);g.clip();
  g.drawImage(snapshot,(rect.width-dw)/2*sx,(rect.height-dh)/2*sy,dw*sx,dh*sy);
  g.restore();
- // Gold wordmark only: no old illustrated badge and no footer strip.
- if(shareLogo.complete&&shareLogo.naturalWidth){g.save();g.shadowColor="#e9c66c";g.shadowBlur=14;g.drawImage(shareLogo,32,28,210,68);g.restore()}
+ // Gold Fenyőm wordmark at upper-left. Draw a text fallback if the SVG is not ready yet.
+ g.save();g.shadowColor="rgba(244,204,105,.65)";g.shadowBlur=12;
+ if(shareLogo.complete&&shareLogo.naturalWidth){g.drawImage(shareLogo,30,24,220,70)}
+ else {g.font="italic bold 52px cursive";g.fillStyle="#e9c66c";g.fillText("Fenyőm",34,78)}
+ g.restore();
  // Keskeny, áttetsző karácsonyfa alakú értékelőpanel a fotó felső sarkában.
  // A felső elhelyezés és a lefelé szélesedő forma kevésbé takarja a fa törzsét/alsó ágait.
  const panelW=258,panelH=326,panelX=photoW-panelW-22,panelY=Math.round(photoH*.075);
@@ -170,8 +173,31 @@ async function drawShareImage(snapshot){
  g.fillStyle="rgba(255,244,226,.96)";g.font="14px system-ui";g.fillText(state.roll<-.25?"Balra dől":state.roll>.25?"Jobbra dől":"Függőleges",cx,panelY+273);
  g.fillStyle="rgba(230,239,229,.88)";g.font="12px system-ui";g.fillText("Büszkén mutasd a fád!",cx,panelY+300);
  g.restore();
- // Thin warm frame only; the original photo remains the entire background.
- g.strokeStyle="rgba(225,193,111,.88)";g.lineWidth=3;g.beginPath();g.roundRect(2,2,photoW-4,photoH-4,22);g.stroke();
+ // Elegant festive gold ornament frame: double fine lines and restrained corner flourishes.
+ g.save();
+ const inset=12;
+ g.shadowColor="rgba(246,205,111,.55)";g.shadowBlur=7;
+ g.strokeStyle="rgba(224,183,91,.96)";g.lineWidth=3;
+ g.beginPath();g.roundRect(3,3,photoW-6,photoH-6,24);g.stroke();
+ g.shadowBlur=0;g.strokeStyle="rgba(255,230,164,.82)";g.lineWidth=1.2;
+ g.beginPath();g.roundRect(inset,inset,photoW-inset*2,photoH-inset*2,19);g.stroke();
+ // Delicate corner curls with tiny diamond ornaments.
+ const corner=(x,y,sx,sy)=>{
+  g.save();g.translate(x,y);g.scale(sx,sy);g.strokeStyle="rgba(246,211,133,.98)";g.lineWidth=2.2;
+  g.beginPath();g.moveTo(0,48);g.bezierCurveTo(0,15,15,0,48,0);g.stroke();
+  g.beginPath();g.moveTo(10,31);g.quadraticCurveTo(18,18,31,10);g.stroke();
+  g.fillStyle="#f1d27f";g.beginPath();g.moveTo(25,4);g.lineTo(31,10);g.lineTo(25,16);g.lineTo(19,10);g.closePath();g.fill();
+  g.restore();
+ };
+ corner(19,19,1,1);corner(photoW-19,19,-1,1);corner(19,photoH-19,1,-1);corner(photoW-19,photoH-19,-1,-1);
+ // Small centered star ornaments on the top and bottom rails.
+ for(const x of [photoW*.5]){
+  for(const y of [9,photoH-9]){
+   g.fillStyle="rgba(246,211,133,.96)";g.beginPath();
+   for(let i=0;i<8;i++){const rr=i%2?3:7,ang=-Math.PI/2+i*Math.PI/4,px=x+Math.cos(ang)*rr,py=y+Math.sin(ang)*rr;i?g.lineTo(px,py):g.moveTo(px,py)}g.closePath();g.fill();
+  }
+ }
+ g.restore();
  return new Promise((resolve,reject)=>out.toBlob(blob=>blob?resolve({blob,previewBlob:blob}):reject(new Error("JPEG-kódolás sikertelen")),"image/jpeg",.78));
 }
 async function capture(){
