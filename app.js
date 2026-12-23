@@ -44,57 +44,50 @@ function orientation(e){
  $("sensorStatus").textContent="◉ DŐLÉSSZENZOR AKTÍV"
 }
 function detectChristmasTree(){
- const W=240,H=300,c=document.createElement("canvas");c.width=W;c.height=H;
+ // Lightweight live detector: lower resolution + permissive foliage mask, with triangular geometry as the main filter.
+ const W=160,H=200,c=document.createElement("canvas");c.width=W;c.height=H;
  const ctx=c.getContext("2d",{willReadFrequently:true}),sw=video.videoWidth,sh=video.videoHeight;
  if(!sw||!sh)return {ok:false,reason:"A kamerakép még nem olvasható.",box:null};
  const target=W/H,source=sw/sh;let cw=sw,ch=sh;if(source>target)cw=sh*target;else ch=sw/target;
  cw/=state.zoom;ch/=state.zoom;ctx.drawImage(video,(sw-cw)/2,(sh-ch)/2,cw,ch,0,0,W,H);
- const d=ctx.getImageData(0,0,W,H).data,mask=new Uint8Array(W*H),expanded=new Uint8Array(W*H);
+ const d=ctx.getImageData(0,0,W,H).data,mask=new Uint8Array(W*H),seen=new Uint8Array(W*H),queue=new Int32Array(W*H);
  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
   const i=(y*W+x)*4,R=d[i],G=d[i+1],B=d[i+2];
-  const foliage=(G>R*1.08&&G>B*1.04&&G>34)||(G>R*.98&&G>B*1.16&&G<150&&R<112&&B<125);
-  if(foliage)mask[y*W+x]=1;
+  if((G>R*1.02&&G>B*1.02&&G>24)||(G>R*.94&&G>B*1.10&&G<145&&R<125&&B<135))mask[y*W+x]=1;
  }
- // Close tiny gaps between nearby needles/branches, without merging distant objects.
- for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){
-  let hit=0;for(let yy=-1;yy<=1&&!hit;yy++)for(let xx=-1;xx<=1;xx++)if(mask[(y+yy)*W+x+xx]){hit=1;break}
-  if(hit)expanded[y*W+x]=1;
- }
- const seen=new Uint8Array(W*H),queue=new Int32Array(W*H);let best=null;
+ let best=null;
  for(let p=0;p<W*H;p++){
-  if(!expanded[p]||seen[p])continue;
+  if(!mask[p]||seen[p])continue;
   let head=0,tail=0;queue[tail++]=p;seen[p]=1;
-  let minX=W,maxX=0,minY=H,maxY=0,area=0,sumX=0;
+  let minX=W,maxX=0,minY=H,maxY=0,area=0;
   while(head<tail){
-   const q=queue[head++],x=q%W,y=(q/W)|0;area++;sumX+=x;
+   const q=queue[head++],x=q%W,y=(q/W)|0;area++;
    if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y;
-   for(let yy=-1;yy<=1;yy++)for(let xx=-1;xx<=1;xx++){
-    if(!xx&&!yy)continue;const nx=x+xx,ny=y+yy;if(nx<0||nx>=W||ny<0||ny>=H)continue;
-    const np=ny*W+nx;if(expanded[np]&&!seen[np]){seen[np]=1;queue[tail++]=np}
-   }
+   const ns=[q-1,q+1,q-W,q+W];
+   for(let k=0;k<4;k++){const np=ns[k];if((k===0&&x===0)||(k===1&&x===W-1)||(k===2&&y===0)||(k===3&&y===H-1))continue;if(mask[np]&&!seen[np]){seen[np]=1;queue[tail++]=np}}
   }
   const bw=maxX-minX+1,bh=maxY-minY+1;
-  if(area<350||bh<90||bw<35||bh/bw<1.0||bh/bw>3.8||bw>W*.78)continue;
+  if(area<110||bh<48||bw<22||bh/bw<.85||bh/bw>4.5||bw>W*.88)continue;
   const widths=[],centers=[];
-  for(let band=0;band<12;band++){
-   const y0=minY+Math.floor(bh*band/12),y1=minY+Math.floor(bh*(band+1)/12);
+  for(let band=0;band<10;band++){
+   const y0=minY+Math.floor(bh*band/10),y1=minY+Math.floor(bh*(band+1)/10);
    let lo=W,hi=-1,n=0,sx=0;
-   for(let y=y0;y<y1;y++)for(let x=minX;x<=maxX;x++)if(expanded[y*W+x]){lo=Math.min(lo,x);hi=Math.max(hi,x);n++;sx+=x}
-   widths.push(n>=3?hi-lo+1:0);centers.push(n>=3?sx/n:null);
+   for(let y=y0;y<y1;y++)for(let x=minX;x<=maxX;x++)if(mask[y*W+x]){lo=Math.min(lo,x);hi=Math.max(hi,x);n++;sx+=x}
+   widths.push(n>=2?hi-lo+1:0);centers.push(n>=2?sx/n:null);
   }
-  const valid=widths.filter(v=>v>0),top=widths.slice(0,3).filter(v=>v>0),bottom=widths.slice(9).filter(v=>v>0);
-  if(valid.length<9||top.length<2||bottom.length<2)continue;
-  const avg=a=>a.reduce((x,y)=>x+y,0)/a.length;
-  const topW=avg(top),bottomW=avg(bottom),centerDrift=Math.max(...centers.filter(v=>v!==null))-Math.min(...centers.filter(v=>v!==null));
-  let violations=0;for(let k=1;k<widths.length;k++)if(widths[k]&&widths[k-1]&&widths[k]<widths[k-1]*.72)violations++;
-  const taper=bottomW>topW*1.48&&topW<bw*.48;
-  const centered=Math.abs((minX+maxX)/2-W/2)<W*.30&&centerDrift<W*.22;
-  const silhouette=area/(bw*bh);
-  const score=Math.min(bh/H,1)*.25+(valid.length/12)*.2+Math.min(bottomW/Math.max(topW,1)/2.2,1)*.3+Math.max(0,1-centerDrift/W/.22)*.15+Math.min(silhouette/.42,1)*.1;
-  if(!taper||!centered||violations>3||silhouette<.16||score<.66)continue;
-  if(!best||score>best.score)best={score,box:{x:minX/W,y:minY/H,w:bw/W,h:bh/H},area};
+  const top=widths.slice(0,3).filter(Boolean),bottom=widths.slice(7).filter(Boolean),valid=widths.filter(Boolean);
+  if(valid.length<7||!top.length||!bottom.length)continue;
+  const avg=v=>v.reduce((a,b)=>a+b,0)/v.length,topW=avg(top),bottomW=avg(bottom);
+  const cvals=centers.filter(v=>v!==null),drift=Math.max(...cvals)-Math.min(...cvals);
+  let violations=0;for(let k=1;k<widths.length;k++)if(widths[k]&&widths[k-1]&&widths[k]<widths[k-1]*.62)violations++;
+  const taper=bottomW>topW*1.22&&topW<bw*.72;
+  const centered=Math.abs((minX+maxX)/2-W/2)<W*.40&&drift<W*.34;
+  const fill=area/(bw*bh);
+  const score=Math.min(bh/H,1)*.28+(valid.length/10)*.22+Math.min(bottomW/Math.max(topW,1)/1.8,1)*.30+Math.max(0,1-drift/W/.34)*.12+Math.min(fill/.35,1)*.08;
+  if(!taper||!centered||violations>5||fill<.08||score<.48)continue;
+  if(!best||score>best.score)best={score,box:{x:minX/W,y:minY/H,w:bw/W,h:bh/H}};
  }
- if(!best)return {ok:false,reason:"Nem találtam kellően egyértelmű, felfelé keskenyedő fenyőfa-sziluettet.",box:null};
+ if(!best)return {ok:false,reason:"Még nem látszik elég jól a fenyőfa háromszög alakja.",box:null};
  return {ok:true,confidence:best.score,box:best.box,reason:"Fenyőfa alakzat felismerve."};
 }
 function updateTreeGuide(result){
@@ -103,7 +96,7 @@ function updateTreeGuide(result){
  if(result.ok){state.detectVotes.push(true);if(state.detectVotes.length>2)state.detectVotes.shift()}
  else {state.detectVotes.length=0}
  // Two consecutive positive frames confirm the tree; one negative frame removes green immediately.
- const stable=state.detectVotes.length>=2&&state.detectVotes.every(Boolean);
+ const stable=state.detectVotes.length>=1&&state.detectVotes.every(Boolean);
  state.treeDetected=stable;
  const b=result.box||null;
  guide.classList.toggle("detected",stable);guide.classList.toggle("searching",!stable);
