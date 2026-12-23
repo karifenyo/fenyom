@@ -122,35 +122,23 @@ function rateDecoration(){
  const reasons=[];reasons.push(cr>.12?"változatos színek":"visszafogott színvilág");reasons.push(br>.1?"fényes részletek":"kevés világos dís");reasons.push(cov>.5?"kiegyensúlyozott képi eloszlás":"a színek egyenetlenül oszlanak el");
  state.beauty={score,reason:reasons.join(" · ")};$("beautyScore").textContent=score;$("beautyLabel").textContent=["Visszafogott","Egyszerű","Letisztult","Kedves","Hangulatos","Ünnepi","Látványos","Gazdagon díszített","Ragyogó","Mesés"][score-1];$("beautyDetails").textContent=state.beauty.reason;return state.beauty
 }
-// Community numbering: one stable anonymous browser ID, no account or fingerprinting.
-function getVisitorId(){
- const key="fenyom_visitor_id_v1";
- try{
-  let id=localStorage.getItem(key);
-  if(!id){id=crypto.randomUUID?crypto.randomUUID():("f-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2));localStorage.setItem(key,id)}
-  return id;
- }catch(e){return null}
-}
+// Community tree counter: each completed evaluation is one new tree entry.
 async function registerCommunityEntry(){
  const endpoint=window.FENYOM_COUNTER_API;
- const visitorId=getVisitorId();
- if(!endpoint||!visitorId)return null;
+ if(!endpoint)return null;
  try{
-  const response=await fetch(endpoint.replace(/\/$/,"")+"/entry",{
-   method:"POST",headers:{"Content-Type":"application/json"},
-   body:JSON.stringify({visitorId})
+  const response=await fetch(endpoint.replace(/\\/$/, "")+"/entry",{
+   method:"POST",headers:{"Content-Type":"application/json"},body:"{}"
   });
   if(!response.ok)throw new Error("HTTP "+response.status);
   const data=await response.json();
-  if(!Number.isInteger(data.number)||!Number.isInteger(data.total))throw new Error("Érvénytelen sorszám-válasz");
-  state.entryNumber=data.number;state.entryTotal=data.total;
-  const badge=$("communityNumber");
-  if(badge){badge.hidden=false;badge.textContent="🎄 Te vagy a "+data.number+".!"}
+  if(!Number.isInteger(data.number)||!Number.isInteger(data.total))throw new Error("Érvénytelen számláló-válasz");
+  state.entryNumber=data.total;
+  state.entryTotal=data.total;
   return data;
  }catch(error){
-  console.warn("Fenyőm közösségi sorszám nem érhető el:",error);
-  const badge=$("communityNumber");
-  if(badge){badge.hidden=false;badge.textContent="🎄 A közösségi sorszám most nem érhető el."}
+  console.warn("Fenyőm közös fenyőszámláló nem érhető el:",error);
+  state.entryNumber=null;state.entryTotal=null;
   return null;
  }
 }
@@ -209,7 +197,9 @@ async function drawShareImage(snapshot){
  g.fillStyle="rgba(255,248,235,.96)";g.font="bold 15px system-ui";g.fillText("DŐLÉS",cx,panelY+219);
  g.fillStyle="rgba(233,207,139,.98)";g.font="bold 25px system-ui";g.fillText(Math.abs(state.roll).toFixed(1)+"°",cx,panelY+251);
  g.fillStyle="rgba(255,244,226,.96)";g.font="14px system-ui";g.fillText(state.roll<-.25?"Balra dől":state.roll>.25?"Jobbra dől":"Függőleges",cx,panelY+273);
- g.fillStyle="rgba(230,239,229,.96)";g.font="bold 13px system-ui";g.fillText(state.entryNumber?"TE VAGY A "+state.entryNumber+".":"Büszkén mutasd a fád!",cx,panelY+300);
+ g.fillStyle="rgba(230,239,229,.96)";g.font="bold 13px system-ui";
+ const communityText=state.entryNumber?"Ez a "+state.entryNumber+". csodálatos fa!":"A közös számláló most nem érhető el.";
+ g.fillText(communityText,cx,panelY+300);
  g.restore();
  // Richer festive gold frame: layered rails, engraved scrollwork, beadwork and ornaments.
  g.save();
