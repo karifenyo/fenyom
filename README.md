@@ -1,4 +1,4 @@
-# FenyőŐr
+# Fenyőm
 
 Kamera-központú, mobilra és asztali böngészőre optimalizált karácsonyfa-dőlésmérő és játékos díszítésértékelő.
 
