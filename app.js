@@ -92,19 +92,21 @@ function detectChristmasTree(){
 function updateTreeGuide(result){
  const guide=$("treeGuide"),label=$("treeGuideLabel");if(!guide)return;
  guide.hidden=false;
- state.detectVotes.push(!!result.ok);if(state.detectVotes.length>5)state.detectVotes.shift();
- const stable=state.detectVotes.filter(Boolean).length>=3;
+ if(result.ok){state.detectVotes.push(true);if(state.detectVotes.length>2)state.detectVotes.shift()}
+ else {state.detectVotes.length=0}
+ // Two consecutive positive frames confirm the tree; one negative frame removes green immediately.
+ const stable=state.detectVotes.length>=2&&state.detectVotes.every(Boolean);
  state.treeDetected=stable;
- const b=result.box||state.treeBox;
+ const b=result.box||null;
  guide.classList.toggle("detected",stable);guide.classList.toggle("searching",!stable);
- label.textContent=stable?"Fenyőfa felismerve":result.box?"Faalak ellenőrzése…":"Fenyőfa keresése…";
+ label.textContent=stable?"Fenyőfa felismerve":b?"Faalak ellenőrzése…":"Fenyőfa keresése…";
  if(b){guide.style.left=(b.x*100)+"%";guide.style.top=(b.y*100)+"%";guide.style.width=(b.w*100)+"%";guide.style.height=(b.h*100)+"%";state.treeBox=b}
- else {guide.style.left="18%";guide.style.top="8%";guide.style.width="64%";guide.style.height="84%"}
+ else {state.treeBox=null;guide.style.left="18%";guide.style.top="8%";guide.style.width="64%";guide.style.height="84%"}
 }
 function startTreeDetection(){
  $("treeGuide").hidden=false;clearInterval(state.detectTimer);state.detectVotes=[];state.treeDetected=false;state.treeBox=null;
  updateTreeGuide({ok:false});
- state.detectTimer=setInterval(()=>{if(video.readyState>=2&&video.classList.contains("active"))updateTreeGuide(detectChristmasTree())},450);
+ state.detectTimer=setInterval(()=>{if(video.readyState>=2&&video.classList.contains("active"))updateTreeGuide(detectChristmasTree())},120);
 }
 
 function rateDecoration(){
