@@ -1,54 +1,17 @@
-# Fenyőm counter API deployment
+# Fenyőm közösségi számláló – jelenlegi bekötés
 
-The GitHub Pages frontend cannot issue globally unique numbers by itself. Deploy this Worker with a D1 database.
+A GitHub Pages statikus frontend önmagában nem tud biztonságosan központi, írható számlálót tárolni. A jelenlegi megoldás a CountAPI nyilvános REST szolgáltatását használja, külön szerver vagy Cloudflare-fiók nélkül.
 
-## 1. Create the D1 database
+- API: https://countapi.mileshilliard.com/api/v1
+- Lekérdezés: `GET /get/{key}`
+- Növelés: `GET /hit/{key}`
+- A böngésző csak a nyilvános számlálókulcsot használja; GitHub-token vagy más titok nincs a frontendben.
+- Az eredményképen a számláló lekérdezése a kép összeállítása előtt történik.
+- A megosztásgomb eredményképenként egyszer engedélyezett, majd letiltódik. Új méréskor újra használható.
+- A szám a gomb megnyomását, nem a Facebookon ténylegesen közzétett posztot vagy egyedi fát számolja.
 
-In the Cloudflare dashboard, open **Workers & Pages → D1 SQL Database**, create a database named `fenyom-counter`, then run the contents of `api/schema.sql` in its SQL console.
+## Korlátok
 
-## 2. Deploy the Worker
+A szolgáltatás publikus és kulcsalapú. Aki ismeri a kulcsot, közvetlenül is növelheti a számlálót; a kliensoldali egyszeri gombzár nem jelent szerveroldali, manipulációbiztos deduplikációt. A szolgáltatás rendelkezésre állása külső szolgáltatótól függ. A CountAPI dokumentációja: https://countapi.mileshilliard.com/
 
-Install Wrangler and authenticate:
-
-```bash
-npm install -g wrangler
-wrangler login
-```
-
-Create `wrangler.toml` in the repository root using the template in `wrangler.toml.example`. Replace `REPLACE_WITH_D1_DATABASE_ID` with the database ID shown by Cloudflare.
-
-Deploy:
-
-```bash
-wrangler deploy
-```
-
-The Worker URL will look like `https://fenyom-counter.<your-subdomain>.workers.dev`.
-
-## 3. Connect the GitHub Pages app
-
-Edit `counter-config.js` and set:
-
-```js
-window.FENYOM_COUNTER_API = "https://fenyom-counter.<your-subdomain>.workers.dev";
-```
-
-Commit the change. Open `https://karifenyo.github.io/fenyom/` and perform a test evaluation.
-
-## 4. Verify
-
-- Open `<WORKER_URL>/health`: should return `{"ok":true,"service":"Fenyőm counter"}`.
-- Open `<WORKER_URL>/stats`: shows the number of registered share-button clicks.
-- Repeat an evaluation in the same browser: it must return the same number.
-- Use another browser/device: it should receive a new number.
-
-## Important behavior
-
-The number identifies a browser installation, not a verified person. Clearing site storage or using another browser/device can create another entry. This avoids fingerprinting and does not require login. The Worker does not receive camera images or contact details.
-
-
-## Share-click counter behavior
-
-The app reads the total from `/stats` when it creates a result image. The share button sends one `POST /share-click` per generated result. The button is locked after the first press; creating a new result resets that one-shot guard. This is an approximate interaction counter, not a count of unique trees or successful Facebook posts.
-
-The GitHub repository's `counter.md` is a human-readable description/baseline only. The live total is stored in the Cloudflare D1 `counter` table; the public browser never receives GitHub write credentials.
+A korábbi Cloudflare Worker és D1 fájlok megmaradhatnak későbbi, saját backendhez, de a jelenlegi frontend nem használja őket.
