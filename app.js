@@ -125,7 +125,7 @@ function rateDecoration(){
 async function drawShareImage(snapshot){
  const rect=stage.getBoundingClientRect(),sourceRatio=rect.height/rect.width;
  // Cap result image to about 1.15 megapixels on mobile while preserving portrait ratio.
- const photoW=Math.min(900,Math.round(Math.sqrt(1150000/sourceRatio)));
+ const photoW=Math.min(1280,Math.round(Math.sqrt(1800000/sourceRatio)));
  const photoH=Math.round(photoW*sourceRatio),out=document.createElement("canvas");
  out.width=photoW;out.height=photoH;const g=out.getContext("2d");
  const vw=snapshot.width,vh=snapshot.height,fit=Math.min(rect.width/vw,rect.height/vh),dw=vw*fit*state.zoom,dh=vh*fit*state.zoom;
@@ -137,10 +137,10 @@ async function drawShareImage(snapshot){
  // Draw the Fenyőm wordmark directly on the canvas: no external SVG/image load race.
  g.save();
  g.fillStyle="rgba(3,20,15,.62)";g.beginPath();g.roundRect(20,18,250,82,18);g.fill();
- g.shadowColor="rgba(244,204,105,.78)";g.shadowBlur=13;
+ g.shadowColor="rgba(244,204,105,.18)";g.shadowBlur=1;
  g.textAlign="left";g.textBaseline="alphabetic";
  g.font="italic 700 58px Georgia, 'Times New Roman', serif";
- g.lineJoin="round";g.lineWidth=1.5;g.strokeStyle="#76501b";g.strokeText("Fenyőm",34,79);
+ g.lineJoin="round";g.lineWidth=1.1;g.strokeStyle="#76501b";g.strokeText("Fenyőm",34,79);
  const wordGold=g.createLinearGradient(0,27,0,82);
  wordGold.addColorStop(0,"#fff4c4");wordGold.addColorStop(.42,"#f1d17a");wordGold.addColorStop(1,"#c18a2e");
  g.fillStyle=wordGold;g.fillText("Fenyőm",34,79);
@@ -209,7 +209,7 @@ async function drawShareImage(snapshot){
   g.beginPath();g.moveTo(55,0);g.lineTo(62,7);g.lineTo(55,14);g.lineTo(48,7);g.closePath();g.fill();g.stroke();
   g.restore();
  };
- corner(19,19,1,1);corner(photoW-19,19,-1,1);corner(19,photoH-19,1,-1);corner(photoW-19,photoH-19,-1,-1);
+ // Leave the upper-left corner clear so the Fenyőm wordmark has its own space.\n corner(photoW-19,19,-1,1);corner(19,photoH-19,1,-1);corner(photoW-19,photoH-19,-1,-1);
  // Centerpiece medallions on each side.
  const medallion=(x,y,rot=0)=>{
   g.save();g.translate(x,y);g.rotate(rot);
@@ -222,14 +222,14 @@ async function drawShareImage(snapshot){
  };
  medallion(photoW/2,11);medallion(photoW/2,photoH-11);medallion(11,photoH/2,Math.PI/2);medallion(photoW-11,photoH/2,Math.PI/2);
  // Tiny hanging baubles tucked into the upper side rails.
- for(const x of [photoW*.28,photoW*.72]){
+ for(const x of [photoW*.42,photoW*.68]){
   g.strokeStyle=gold;g.lineWidth=1.4;g.beginPath();g.moveTo(x,18);g.lineTo(x,35);g.stroke();
   g.fillStyle="rgba(9,34,25,.9)";g.strokeStyle=light;g.lineWidth=1.5;
   g.beginPath();g.arc(x,42,6,0,Math.PI*2);g.fill();g.stroke();
   g.fillStyle=gold;g.beginPath();g.arc(x-2,40,1.5,0,Math.PI*2);g.fill();
  }
  g.restore(); g.restore();
- return new Promise((resolve,reject)=>out.toBlob(blob=>blob?resolve({blob,previewBlob:blob}):reject(new Error("JPEG-kódolás sikertelen")),"image/jpeg",.78));
+ return new Promise((resolve,reject)=>out.toBlob(blob=>blob?resolve({blob,previewBlob:blob}):reject(new Error("JPEG-kódolás sikertelen")),"image/jpeg",.84));
 }
 async function capture(){
  if(!video.classList.contains("active")||video.readyState<2){toast("Előbb indítsd el a kamerát.");return}
@@ -241,7 +241,7 @@ async function capture(){
   if(!state.treeDetected||!treeCheck.ok){$("beautyScore").textContent="—";$("beautyLabel").textContent="Nem sikerült felismerni a karácsonyfát";$("beautyDetails").textContent=treeCheck.reason+" Igazítsd a fát a kép közepére, és próbáld újra.";toast("Karácsonyfa nem azonosítható biztosan. Kérlek, a fáról készíts képet.");captureButton.disabled=false;captureButton.textContent="✦ Értékelés és kép rögzítése";return}
   // Freeze the exact camera frame synchronously at the tap, before logo loading or image encoding.
   const snapshot=document.createElement("canvas");
-  const captureScale=Math.min(1,960/video.videoWidth);snapshot.width=Math.round(video.videoWidth*captureScale);snapshot.height=Math.round(video.videoHeight*captureScale);
+  const captureScale=Math.min(1,1280/video.videoWidth);snapshot.width=Math.round(video.videoWidth*captureScale);snapshot.height=Math.round(video.videoHeight*captureScale);
   snapshot.getContext("2d").drawImage(video,0,0,snapshot.width,snapshot.height);
   rateDecoration();const result=await drawShareImage(snapshot);if(!result?.blob||!result?.previewBlob){toast("A kép nem készíthető el.");captureButton.disabled=false;captureButton.textContent="✦ Értékelés és kép rögzítése";return}
  state.resultBlob=result.blob;if(state.resultUrl)URL.revokeObjectURL(state.resultUrl);state.resultUrl=URL.createObjectURL(result.previewBlob);
