@@ -124,26 +124,27 @@ function rateDecoration(){
 }
 // Read the approximate community share-click total for the next result image.
 async function loadShareCount(){
- const endpoint=window.FENYOM_COUNTER_API;
- if(!endpoint){state.entryNumber=null;return null}
+ const endpoint=window.FENYOM_COUNTER_API,key=window.FENYOM_COUNTER_KEY;
+ if(!endpoint||!key){state.entryNumber=null;return null}
  try{
-  const response=await fetch(endpoint.replace(/\/$/,"")+"/stats",{cache:"no-store"});
+  const response=await fetch(endpoint.replace(/\/$/,"")+"/get/"+encodeURIComponent(key),{cache:"no-store"});
+  if(response.status===404){state.entryNumber=0;return 0}
   if(!response.ok)throw new Error("HTTP "+response.status);
-  const data=await response.json();
-  if(!Number.isInteger(data.total))throw new Error("Érvénytelen számláló-válasz");
-  state.entryNumber=data.total;return data.total;
+  const data=await response.json(),total=Number(data.value);
+  if(!Number.isSafeInteger(total)||total<0)throw new Error("Érvénytelen számláló-válasz");
+  state.entryNumber=total;return total;
  }catch(error){console.warn("Fenyőm közös kattintásszámláló nem érhető el:",error);state.entryNumber=null;return null}
 }
 function recordShareClick(){
- const endpoint=window.FENYOM_COUNTER_API;
+ const endpoint=window.FENYOM_COUNTER_API,key=window.FENYOM_COUNTER_KEY;
  if(state.shareCounted)return;
  state.shareCounted=true;
  $("shareResult").disabled=true;
  $("shareResult").textContent="✓ Megosztás elindítva";
- if(!endpoint)return;
- fetch(endpoint.replace(/\/$/,"")+"/share-click",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}",keepalive:true})
+ if(!endpoint||!key)return;
+ fetch(endpoint.replace(/\/$/,"")+"/hit/"+encodeURIComponent(key),{method:"GET",cache:"no-store",keepalive:true})
   .then(r=>{if(!r.ok)throw new Error("HTTP "+r.status);return r.json()})
-  .then(data=>{if(Number.isInteger(data.total))state.entryNumber=data.total})
+  .then(data=>{const total=Number(data.value);if(Number.isSafeInteger(total)&&total>=0)state.entryNumber=total})
   .catch(error=>console.warn("A megosztáskattintás számlálása nem sikerült:",error));
 }
 async function drawShareImage(snapshot){
