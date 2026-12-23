@@ -34,3 +34,11 @@ A kamera képe és az elemzés alapértelmezetten a böngészőben marad. A PNG 
 - [x] Rögzítés után kamera leállítása és az eredménykép megjelenítése.
 - [x] Külön megosztás/letöltés művelet.
 - [ ] Valós Android/iOS eszközön érintéses zoom, kamera és megosztás ellenőrzése.
+
+
+## Közösségi sorszám
+- A sikeres első értékelés egyedi, böngészőhöz kötött anonim azonosítóval kér sorszámot a központi API-tól.
+- A böngésző nem küld képet, nevet, e-mail-címet vagy eszköz-ujjlenyomatot.
+- A sorszámot az `api/worker.js` Cloudflare Worker + D1 szolgáltatás adja; a DB sémája `api/schema.sql`.
+- Telepítés után a `counter-config.js` fájlban a Worker publikus URL-jét kell megadni. Amíg ez nincs beállítva, az értékelés továbbra is működik, de sorszám nem jelenik meg.
+- A sorszám böngészőnként egyedi; másik böngésző/eszköz külön nevezőként jelenik meg. A localStorage törlése új sorszámot eredményezhet.
