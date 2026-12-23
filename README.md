@@ -1,1 +1,36 @@
-# fenyom
+# FenyőŐr
+
+Kamera-központú, mobilra és asztali böngészőre optimalizált karácsonyfa-dőlésmérő és játékos díszítésértékelő.
+
+## Fő funkciók
+- Élő kamera, kétujjas nagyítás és kicsinyítés (1,0×–3,5×).
+- Két tengelyes DeviceOrientation-alapú dőlésadat, kézi kalibrálás nélkül.
+- Adaptív aluláteresztő szűrés a remegés csillapítására.
+- Köríves, −15°…+15° skála és külön előre/hátra, balra/jobbra adatok.
+- Helyi képelemzésen alapuló 1–10 szépségpontszám, rövid indoklással.
+- Az értékelés gomb elkészíti az eredményképet, leállítja a kamerát, majd a rögzített kép veszi át a kameranézet helyét.
+- A fotó külön, nagy képfelületen marad; a kis logó, dőlésadat és szépségpontszám külön alsó sávban szerepel, így nem takarja a fát.
+- Külön megosztás/letöltés gomb.
+
+## Használat
+1. HTTPS-en nyisd meg az oldalt.
+2. Indítsd el a kamerát; a mozgásérzékelő engedélyét a böngésző kérheti.
+3. Két ujjal csippentve nagyíts vagy kicsinyíts a kameraképen.
+4. Nyomd meg az „Értékelés és kép rögzítése” gombot. A kamera leáll, a kész kép megjelenik.
+5. A „Megosztás / letöltés” gombbal oszd meg a PNG-t, vagy mentsd le.
+
+## Szenzormérés korlátai
+A rendszer a DeviceOrientation beta/gamma értékeiből becsüli a gravitációs irányt. Az adaptív aluláteresztő szűrés a rövid szenzorzajt csillapítja. A böngésző API és a gyártói szenzor-fúzió eszközönként eltérhet; a „minden telefonon azonos pontosság” nem garantálható pusztán az azonos szenzortípus miatt. A mérés tájékoztató jellegű, nem hitelesített műszer.
+
+## Szépségpontszám
+A kamera aktuális képkockáját a böngésző helyben elemzi színtelítettség, fényesség, színváltozatosság és térbeli eloszlás szerint. Ez játékos képi becslés, nem objektív esztétikai ítélet és nem automatikus dísztárgy-felismerés.
+
+## Adatvédelem
+A kamera képe és az elemzés alapértelmezetten a böngészőben marad. A PNG csak a felhasználó által indított megosztáskor vagy letöltéskor kerül átadásra.
+
+## Tesztstátusz
+- [x] Hárompontos törzskijelölés teljes eltávolítása.
+- [x] Kétujjas pinch zoom.
+- [x] Rögzítés után kamera leállítása és az eredménykép megjelenítése.
+- [x] Külön megosztás/letöltés művelet.
+- [ ] Valós Android/iOS eszközön érintéses zoom, kamera és megosztás ellenőrzése.
