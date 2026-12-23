@@ -122,25 +122,33 @@ function rateDecoration(){
  state.beauty={score,reason:reasons.join(" · ")};$("beautyScore").textContent=score;$("beautyLabel").textContent=["Visszafogott","Egyszerű","Letisztult","Kedves","Hangulatos","Ünnepi","Látványos","Gazdagon díszített","Ragyogó","Mesés"][score-1];$("beautyDetails").textContent=state.beauty.reason;return state.beauty
 }
 async function drawShareImage(snapshot){
- const rect=stage.getBoundingClientRect(),photoW=1032,photoH=photoW*rect.height/rect.width,footerY=photoH+48,out=document.createElement("canvas");
- out.width=1080;out.height=Math.ceil(footerY+246+24);const g=out.getContext("2d");
- g.fillStyle="#08251d";g.fillRect(0,0,out.width,out.height);
- const photo={x:24,y:24,w:photoW,h:photoH};
- g.save();g.beginPath();g.roundRect(photo.x,photo.y,photo.w,photo.h,24);g.clip();g.fillStyle="#020b08";g.fillRect(photo.x,photo.y,photo.w,photo.h);
+ const rect=stage.getBoundingClientRect(),photoW=1080,photoH=photoW*rect.height/rect.width,out=document.createElement("canvas");
+ out.width=photoW;out.height=Math.ceil(photoH);const g=out.getContext("2d");
  const vw=snapshot.width,vh=snapshot.height,fit=Math.min(rect.width/vw,rect.height/vh),dw=vw*fit*state.zoom,dh=vh*fit*state.zoom;
- // Render the same contain + centered pinch zoom composition visible in the live preview.
  const sx=photoW/rect.width,sy=photoH/rect.height;
- g.drawImage(snapshot,photo.x+(rect.width-dw)/2*sx,photo.y+(rect.height-dh)/2*sy,dw*sx,dh*sy);
+ g.fillStyle="#020b08";g.fillRect(0,0,out.width,out.height);
+ g.save();g.beginPath();g.rect(0,0,photoW,photoH);g.clip();
+ g.drawImage(snapshot,(rect.width-dw)/2*sx,(rect.height-dh)/2*sy,dw*sx,dh*sy);
  g.restore();
- g.strokeStyle="#d8b967";g.lineWidth=3;g.beginPath();g.roundRect(photo.x,photo.y,photo.w,photo.h,24);g.stroke();
- g.fillStyle="#102f25";g.beginPath();g.roundRect(24,footerY,1032,246,22);g.fill();
- const logo=new Image();logo.src="assets/fenyom-logo.png";try{await new Promise((resolve,reject)=>{logo.onload=resolve;logo.onerror=reject});g.drawImage(logo,52,footerY+22,118,118)}catch(_){}
- g.fillStyle="#c7d5c9";g.font="20px system-ui";g.fillText("KARÁCSONYFA ÉRTÉKELÉS",55,footerY+130);
- g.fillStyle="#e6c77b";g.font="bold 52px system-ui";g.textAlign="right";g.fillText((state.beauty?.score??"—")+"/10",1010,footerY+74);
- g.textAlign="left";g.fillStyle="#f5edda";g.font="bold 30px system-ui";g.fillText("Dőlés: "+Math.abs(state.roll).toFixed(1)+"°",55,footerY+167);
- g.fillStyle="#c7d5c9";g.font="24px system-ui";g.fillText(state.roll<-.25?"Balra dől":state.roll>.25?"Jobbra dől":"Függőleges",380,footerY+167);
- g.fillStyle="#b6c8bc";g.font="19px system-ui";g.fillText(state.beauty?.reason??"Játékos, képalapú díszítésértékelés",55,footerY+211);
- return new Promise(resolve=>out.toBlob(blob=>{const crop=document.createElement("canvas");crop.width=photoW;crop.height=Math.ceil(photoH);const cg=crop.getContext("2d");cg.drawImage(out,photo.x,photo.y,photo.w,photo.h,0,0,crop.width,crop.height);crop.toBlob(previewBlob=>resolve({blob,previewBlob}),"image/jpeg",.88)},"image/jpeg",.9))
+ // Gold wordmark only: no old illustrated badge and no footer strip.
+ const logo=new Image();logo.src="assets/fenyom-wordmark.svg?v=20261223-8";
+ try{await new Promise((resolve,reject)=>{logo.onload=resolve;logo.onerror=reject});g.save();g.shadowColor="#e9c66c";g.shadowBlur=18;g.drawImage(logo,38,34,250,80);g.restore()}catch(_){}
+ // Compact translucent glass panel anchored to the right edge, away from the tree centre.
+ const panelW=250,panelH=310,panelX=photoW-panelW-34,panelY=Math.round(photoH*.48);
+ g.save();g.shadowColor="rgba(0,0,0,.32)";g.shadowBlur=24;
+ g.fillStyle="rgba(4,25,19,.68)";g.beginPath();g.roundRect(panelX,panelY,panelW,panelH,26);g.fill();
+ g.shadowBlur=0;g.strokeStyle="rgba(232,198,111,.72)";g.lineWidth=2;g.stroke();
+ g.fillStyle="#f1d27f";g.font="bold 56px system-ui";g.textAlign="center";
+ g.fillText((state.beauty?.score??"—")+"/10",panelX+panelW/2,panelY+78);
+ g.strokeStyle="rgba(255,255,255,.22)";g.lineWidth=1;g.beginPath();g.moveTo(panelX+28,panelY+105);g.lineTo(panelX+panelW-28,panelY+105);g.stroke();
+ g.fillStyle="#f8f0dd";g.font="bold 23px system-ui";g.fillText("DŐLÉS",panelX+panelW/2,panelY+151);
+ g.fillStyle="#e9cf8b";g.font="bold 34px system-ui";g.fillText(Math.abs(state.roll).toFixed(1)+"°",panelX+panelW/2,panelY+195);
+ g.fillStyle="#f4ead5";g.font="20px system-ui";g.fillText(state.roll<-.25?"Balra dől":state.roll>.25?"Jobbra dől":"Függőleges",panelX+panelW/2,panelY+232);
+ g.fillStyle="#d4dfd5";g.font="17px system-ui";g.fillText("Fenyőm értékelés",panelX+panelW/2,panelY+276);
+ g.restore();
+ // Thin warm frame only; the original photo remains the entire background.
+ g.strokeStyle="rgba(225,193,111,.88)";g.lineWidth=3;g.beginPath();g.roundRect(2,2,photoW-4,photoH-4,22);g.stroke();
+ return new Promise(resolve=>out.toBlob(blob=>resolve({blob,previewBlob:blob}),"image/jpeg",.9));
 }
 async function capture(){
  if(!video.classList.contains("active")||video.readyState<2){toast("Előbb indítsd el a kamerát.");return}
